@@ -23,6 +23,7 @@ const STUDIO = {
   thread_list: '1010', schedule_create: '0001', schedule_list: '1010', studio_intake: '1010', browser_status: '1010', browser_task: '0101',
   browser_tabs: '1010', browser_open: '0001', browser_read: '1011', browser_extract: '1011', browser_click: '0101', browser_type: '0101',
   browser_fill: '0011', terminal_run: '0101', terminal_read: '1010', socin_find: '1010', socin_run: '0101',
+  worker_projects: '1010', worker_delegate: '0101', worker_job: '1010', worker_diff: '1010', worker_apply: '0100', worker_stop: '0010',
 };
 // Lệnh chỉ có ở một số bản: có thì phải khớp.
 const OPTIONAL = {};
@@ -55,6 +56,8 @@ const full = (a) => !!a && A.HINT_KEYS.every((k) => typeof a[k] === 'boolean');
   const proj = require('./socinproject')({ WS, json, ai, ollamaUrl: () => ai.ollamaUrl() });
   require('./socinthreads')({ WS, json, body, ai, proj, flow });
   for (const m of ['socinintake', 'socinbrowser', 'socindesktop', 'socinterminal']) require('./' + m)({ WS, json, body, ai });
+  const codeH = require('./socincode')({ WS, json, body });
+  require('./socinworkers')({ ai, code: codeH, roles });
   require('./plugins')({ WS, ROOT, json, body, ai });
 
   const defs = ai.toolDefs();
