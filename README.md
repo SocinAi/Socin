@@ -17,7 +17,8 @@
   <a href="#có-gì-bên-trong">Tính năng</a> ·
   <a href="docs/HUONG-DAN.md">Hướng dẫn đầy đủ</a> ·
   <a href="#hệ-sinh-thái-socin">Hệ sinh thái Socin</a> ·
-  <a href="https://socin.org">socin.org</a>
+  <a href="https://socin.org">socin.org</a> ·
+  <a href="README.en.md">English</a>
 </p>
 
 <p align="center"><img src="docs/screenshot.png" width="860" alt="Màn trò chuyện của Socin Studio"></p>
@@ -140,6 +141,8 @@ Cấu trúc chính:
 | `vps*.js`, `github.js`, `files.js`, `claude.js`, `creator.js`, `remote.js`, `zoom.js` | Từng công cụ |
 
 Thêm tính năng cho trợ lý: thêm lệnh vào mảng `TOOLS` trong `socinai.js`. Lệnh tự có trong chat, bộ hiểu lệnh và cổng MCP. Xem [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Viết plugin mới (tệp khai báo, đăng ký lệnh, mức quyền, test): [docs/PLUGIN.md](docs/PLUGIN.md). Mẫu báo lỗi, đề xuất và pull request ở `.github/`.
 
 ## Giấy phép
 
