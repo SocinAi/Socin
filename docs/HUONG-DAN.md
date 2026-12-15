@@ -77,6 +77,13 @@ Mở ở thanh trái Socin Studio → **Socin Code** (`/code.html`). Chọn mộ
 - **Kiểm định PR tự động**: Socin CI soát diff mỗi PR và báo dấu kiểm riêng **Socin Kiểm định**, xem [docs/socin-studio/socin-ci.md](socin-studio/socin-ci.md#kiểm-định-pr-tầng-3).
 - Mã: `public/tiercore.js` (phạm vi, SQL chỉ đọc, soát diff, hàm thuần), `socinworktree.js`, `delegate` trong `socinroles.js`, `db_query`/`list_workers`/`apply_worker` trong `socincode.js`, `review` trong `socinci.js`. Test: `node tiertest.js`, `node citest.js`.
 
+### Socin làm thợ cho Claude Code (qua Cổng MCP)
+Claude Code (hay Codex, Gemini CLI…) nối vào Cổng MCP làm Điều phối, giao việc code cho đội thợ của Studio trên máy (model Ollama như Qwen3 Coder, OpenCode, jcode, Codex) để đỡ token.
+- Lệnh trên cổng: `worker_projects` (thư mục + việc đang chạy), `worker_delegate` (giao việc, chạy nền, trả mã việc ngay; tham số như `delegate_task` + `path` là repo git đang làm), `worker_job` (tiến độ/kết quả, `wait` tối đa 50 giây), `worker_diff` (danh sách thợ / diff), `worker_apply` (gộp hoặc bỏ), `worker_stop`.
+- An toàn: chỉ nhận repo git có commit, thợ luôn làm trong worktree riêng (`isolate` bắt buộc), file ngoài `scope` bị trả lại. `worker_delegate` (chạy lệnh `verify`) và `worker_apply` là mức `files` + `noAlways`, chú thích phá huỷ: chỉ hiện khi Cổng MCP để quyền **Đầy đủ**, Claude Code hỏi người dùng mỗi lần. Tối đa 3 việc cùng lúc. Danh sách việc nằm trong bộ nhớ (khởi động lại thì mất, worktree của thợ vẫn còn, xem bằng `worker_diff`).
+- Cách dùng: Thư viện → Cổng MCP → quyền Đầy đủ → **Thêm vào Claude Code**; rồi nói với Claude Code kiểu "giao cho thợ Socin thêm test cho src/x.js, verify npm test".
+- Mã: `socinworkers.js`. Test: `node workerstest.js` (OpenCode giả, đi qua `rpc` của cổng), `node hinttest.js`.
+
 ### Vai trò model: Claude điều phối, model trên máy làm thư ký, lõi khác làm thợ phụ
 - **Điều phối** (mặc định AI Socin, tức Claude do admin cài; dự phòng Gemini rồi model trên máy): hiểu yêu cầu, sửa mã nhiều bước, quyết định giao việc.
 - **Thư ký** (Ollama trên máy, miễn phí): tóm tắt phần lịch sử cũ trước khi gửi cho Điều phối (đỡ token, màn hình vẫn giữ đủ lịch sử), ghi **nhật ký dự án** (xong / dở / rủi ro) ở `<workspace>/socin-studio/journal/` để đọc được cả khi mất mạng.
