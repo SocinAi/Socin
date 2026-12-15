@@ -393,11 +393,15 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
     }
     return '';
   };
-  function withVi(ctx, messages) {
-    if (!viHook) return ctx; let n = '';
-    try { n = viHook(lastUserText(messages)) || ''; } catch {}
-    if (!n || String(ctx || '').includes(n)) return ctx;
-    return ctx ? ctx + '\n\n' + n : n;
+  /** max: giới hạn độ dài cả đoạn (cắt bớt ngữ cảnh cũ, giữ nguyên sổ từ). */
+  function withVi(ctx, messages, max) {
+    if (!viHook) return max ? String(ctx || '').slice(0, max) : ctx; let n = '';
+    try { n = String(viHook(lastUserText(messages)) || '').slice(0, 3000); } catch {}
+    const c = String(ctx || '');
+    if (!n || c.includes(n)) return max ? c.slice(0, max) : ctx;
+    const room = max ? Math.max(0, max - n.length - 2) : Infinity;
+    const base = c.slice(0, room);
+    return base ? base + '\n\n' + n : n;
   }
   const withToday = (ctx, tools) => (Array.isArray(tools) && tools.some((t) => t && t.name === 'web_search') ? WebSearch.todayLine() + (ctx ? '\n\n' + ctx : '') : ctx);
   /** Một lượt AI Socin (máy chủ chọn Claude/GPT/Gemini theo admin). fallback=true: nên chuyển sang model trên máy.
@@ -603,7 +607,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
     let why = '';
     if (p !== 'local' && socinLink()) {
       try {
-        const x = await socin('POST', '/api/integration/creator/ai/agent', { messages: AI.trimHistory(messages), tools: AI.pickTools(tools, messages), context: profile === 'code' ? CodeCore.socinContext(withVi(String(context), messages)) : withToday(withVi(String(context).slice(0, AI.LIMITS.contextChars), messages), tools) }, 150000);
+        const x = await socin('POST', '/api/integration/creator/ai/agent', { messages: AI.trimHistory(messages), tools: AI.pickTools(tools, messages), context: profile === 'code' ? CodeCore.socinContext(withVi(String(context), messages)) : withToday(withVi(String(context), messages, AI.LIMITS.contextChars), tools) }, 150000);
         if (x.status === 200 && x.data && Array.isArray(x.data.content)) return { ok: true, content: x.data.content, engine: 'socin' };
         why = 'AI Socin: ' + ((x.data && (x.data.message || x.data.error)) || 'HTTP ' + x.status);
         if (!(x.data && x.data.fallback) && x.status !== 404 && x.status !== 501 && x.status !== 429 && x.status < 500) return { ok: false, error: why }; // hết hạn mức/quá tải: về model trên máy

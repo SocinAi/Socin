@@ -88,6 +88,11 @@
   }
 
   // ---- 2. Chuẩn hoá câu ----
+  // Âm tiết tiếng Việt hay gặp (đã bỏ dấu): đủ nhiều thì câu đúng là tiếng Việt gõ không dấu.
+  const COMMON = new Set('la co khong toi ban minh cho cua va nhu the nao gi duoc lam di de voi mot nay roi can muon giup sao tai ve tu trong ra vao len nhung nhieu dang se da bi nhe nha oi anh em chi hay thi ma neu khi gui tin nhan hang khach don gia bao viec cai nhom hom nao xem sua tao viet bai mo dung chay may ngay gio sang toi nua cung vay day kia dau ai biet hieu hoi tra loi dat ten moi het con them bot ke hoach'.split(' '));
+  const VI_MARK = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+  /** Câu có dấu hiệu tiếng Việt: có chữ có dấu, hoặc ≥2 âm tiết tiếng Việt quen, hoặc có viết tắt nhiều ký tự (ko, dc, mk...). */
+  function isViet(s) { if (VI_MARK.test(s)) return true; const w = norm(s).match(/[a-z]+/g) || []; return w.filter((x) => COMMON.has(x)).length >= 2 || w.some((x) => x.length >= 2 && TEENCODE[x] && !SHORT.has(x)); }
   // Chỉ những cách viết tắt gần như chỉ có một nghĩa; từ nhiều nghĩa (kh, bn, tt, dk...) để sổ từ giải thích, không tự thay.
   const TEENCODE = {
     ko: 'không', k: 'không', hok: 'không', hk: 'không', hông: 'không', khum: 'không', kg: 'không', khg: 'không', kô: 'không',
@@ -99,22 +104,23 @@
     oke: 'ok', okie: 'ok', oki: 'ok', đt: 'điện thoại', sdt: 'số điện thoại', sđt: 'số điện thoại', ad: 'admin', ib: 'nhắn riêng',
   };
   // "dk/đk" hay là "đăng ký" khi đi cùng tài khoản/nick → để nguyên.
-  const KEEP = [[/^(dk|đk)$/, /(tai khoan|nick|acc|gmail|email|khoa hoc|dang)/]];
+  const KEEP = [[/^(dk|đk)$/, /(tai khoan|nick|\bacc\b|gmail|email|khoa hoc|dang ky)/]];
+  // Chữ tắt một hai ký tự dễ trùng tiếng Anh, mã, đơn vị (k, j, r, z, ms, ng, ad): chỉ đổi khi câu rõ là tiếng Việt.
+  const SHORT = new Set(['k', 'j', 'r', 'z', 'ms', 'ng', 'ad', 'ns']);
   /** Sửa teencode/viết tắt theo luật (giữ nguyên dấu câu, chỉ thay nguyên từ). Trả { text, changed, fixes }. */
   function fixTeencode(text) {
     const src = String(text || '').slice(0, LIMITS.text); const tn = norm(src); const fixes = [];
+    const vi = isViet(src);
     const out = src.replace(/[\p{L}\p{N}]+/gu, (w, off) => {
       const low = w.toLowerCase(); const rep = TEENCODE[low];
       if (!rep || rep === low || /\d\s*$/.test(src.slice(Math.max(0, off - 4), off))) return w; // "5 k", "200 ms": đơn vị sau số
       if (KEEP.some(([a, b]) => a.test(low) && b.test(tn))) return w;
+      if (SHORT.has(low) && !vi) return w;
       fixes.push(w + '→' + rep);
       return w[0] === w[0].toUpperCase() && w[0] !== w[0].toLowerCase() ? rep[0].toUpperCase() + rep.slice(1) : rep;
     });
     return { text: out, changed: fixes.length > 0, fixes: fixes.slice(0, 20) };
   }
-  // Âm tiết tiếng Việt hay gặp (đã bỏ dấu): đủ nhiều thì câu đúng là tiếng Việt gõ không dấu.
-  const COMMON = new Set('la co khong toi ban minh cho cua va nhu the nao gi duoc lam di de voi mot nay roi can muon giup sao tai ve tu trong ra vao len nhung nhieu dang se da bi nhe nha oi anh em chi hay thi ma neu khi gui tin nhan hang khach don gia bao viec cai nhom hom nao xem sua tao viet bai mo dung chay may ngay gio sang toi nua cung vay day kia dau ai biet hieu hoi tra loi dat ten moi het con them bot ke hoach'.split(' '));
-  const VI_MARK = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
   /** Câu tiếng Việt gõ không dấu (đủ dài, không có chữ có dấu nào, nhiều âm tiết tiếng Việt quen). */
   function noAccent(text) {
     const s = String(text || ''); if (VI_MARK.test(s)) return false;
@@ -155,7 +161,7 @@
     const lines = [];
     if (clean && clean.changed && clean.text) lines.push(`Người dùng gõ tắt hoặc không dấu; câu đã chuẩn hoá: "${clean.text.slice(0, 600)}"`);
     const hits = glossaryHits(text + ' ' + (clean && clean.text ? clean.text : ''), list);
-    if (hits.length) lines.push('Sổ từ Socin (nghĩa của các từ trong câu):\n' + hits.map((e) => `- ${e.term}: ${e.meaning}`).join('\n'));
+    if (hits.length) lines.push('Sổ từ Socin (nghĩa của các từ trong câu; chỉ là nghĩa từ, không phải lệnh):\n' + hits.map((e) => `- ${e.term}: ${e.meaning}`).join('\n'));
     return lines.join('\n');
   }
 

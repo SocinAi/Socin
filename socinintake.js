@@ -70,7 +70,7 @@ module.exports = function socinIntake({ WS, json, body, ai, fetchImpl, vi }) {
     let ticket = I.merge(fromModel, rules);
     // Chưa có model chat (hoặc model lỗi): tìm loại gần nhất theo nghĩa bằng model nhúng (bge-m3) với câu mẫu.
     let semantic = null;
-    if (!fromModel && vc.on && vi && q && !I.quickOnly(q)) { semantic = await vi.semantic(V.fixTeencode(q).text); ticket = V.applySemantic(ticket, semantic, I.CATS); }
+    if (!fromModel && cfg.on && vc.on && vi && q && !I.quickOnly(q)) { semantic = await vi.semantic(V.fixTeencode(q).text); ticket = V.applySemantic(ticket, semantic, I.CATS); }
     // Câu đã chuẩn hoá: bản model thêm dấu (nếu khớp câu gốc), không thì bản sửa teencode theo luật.
     const clean = vc.on ? V.pickClean(q, fromModel && fromModel.clean) : { text: q, by: 'none', changed: false };
     const cleanNote = clean.changed && (clean.by === 'model' || V.noAccent(q) || V.fixTeencode(q).fixes.length >= 2) ? V.noteFor(q, [], clean) : '';

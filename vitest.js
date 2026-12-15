@@ -10,7 +10,8 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
 const f = V.fixTeencode('ko biet lm the nao dc, mk can 5 k vs 200 ms');
 ok(/^không biet làm the nao được, mình can 5 k với 200 ms$/.test(f.text) && f.fixes.length === 5, 'teencode: ko/lm/dc/mk/vs được sửa, "5 k", "200 ms" sau số giữ nguyên');
 ok(V.fixTeencode('Ko được').text === 'Không được', 'giữ chữ hoa đầu từ');
-ok(V.fixTeencode('dk tai khoan gmail').text === 'dk tai khoan gmail' && V.fixTeencode('vay dk ko').text === 'vay được không', '"dk" cạnh tài khoản là đăng ký, không đổi');
+ok(V.fixTeencode('dk tai khoan gmail').text === 'dk tai khoan gmail' && V.fixTeencode('vay dk ko').text === 'vay được không' && V.fixTeencode('dang lam dk ko').text === 'dang lam được không', '"dk" cạnh tài khoản là đăng ký, không đổi; "đang" không làm giữ nhầm');
+ok(V.fixTeencode('R is great').text === 'R is great' && V.fixTeencode('set z index to 5').text === 'set z index to 5' && V.fixTeencode('mk di r').text === 'mình di rồi', 'chữ tắt một ký tự chỉ đổi khi câu rõ là tiếng Việt');
 ok(!V.fixTeencode('Sửa lỗi đăng nhập').changed, 'câu chuẩn không đổi');
 
 // ---- câu không dấu ----
@@ -95,10 +96,14 @@ ok(I.parseTicket('{"cat":"ops","difficulty":2,"clean":"Phát tin cho nhóm"}').c
   ok(wk.vi.level === 'weak' && !wk.vi.enough && ck.vi.level === 'good' && ck.vi.enough && wk.label === 'Thợ trên máy', 'đánh giá tiếng Việt model từng vai (Thợ 4B: Yếu)');
   g = (await api('/api/vi/config', { glossaryText: 'kéo view, keo view = tăng lượt xem live\nsai' })).j;
   ok(g.config.glossary.length === 1 && /keo view/.test(g.glossaryText) && /tăng lượt xem/.test(hook('keo view cho live di')), 'lưu sổ từ riêng, dùng ngay cho mọi vai');
+  // Lần đầu câu mẫu nhúng nền (tin không phải chờ), lần sau mới tìm theo nghĩa.
   let n = (await api('/api/vi/normalize', { text: 'ko biet phat tin cho nhom zl' })).j;
+  ok(!n.semantic && n.clean.changed, 'lần đầu: không chờ nhúng câu mẫu');
+  await new Promise((r) => setTimeout(r, 50));
+  n = (await api('/api/vi/normalize', { text: 'ko biet phat tin cho nhom zl' })).j;
   ok(n.noAccent && /^không biet phat tin cho nhom zl$/.test(n.clean.text) && /- zl: Zalo/.test(n.note) && n.semantic && n.semantic.cat === 'ops', 'thử chuẩn hoá: sửa viết tắt, nghĩa từ, loại theo nghĩa');
 
-  // lễ tân chưa có model chat: luật rơi về Hỏi đáp → tìm theo nghĩa ra Vận hành
+  // lễ tân chưa có model chat: luật rơi về Hỏi đáp → tìm theo nghĩa ra Vận hành.
   const before = embedCalls;
   let x = (await api('/api/intake/classify', { text: 'gui giup mk mot tin toi may nhom zalo khach', linked: true, deviceReady: false })).j;
   ok(x.ticket.by === 'semantic' && x.ticket.cat === 'ops' && x.semantic.cat === 'ops', 'chưa có model chat: tìm loại việc theo nghĩa bằng câu mẫu');
@@ -126,6 +131,11 @@ ok(I.parseTicket('{"cat":"ops","difficulty":2,"clean":"Phát tin cho nhóm"}').c
   await api('/api/intake/classify', { text: 'Viết bài đăng Facebook giới thiệu tủ áo', linked: true, deviceReady: true });
   ok(!/"clean"/.test(seen.find((s) => s.url.endsWith('/api/chat')).body.messages[0].content), 'câu đã chuẩn: không xin thêm trường clean (đỡ token)');
 
+  // tắt lễ tân: không gọi model nhúng
+  await api('/api/intake/config', { on: false }); chatOn = false; const e0 = embedCalls;
+  await api('/api/intake/classify', { text: 'gui giup mk mot tin toi may nhom zalo khach', linked: true, deviceReady: false });
+  ok(embedCalls === e0, 'tắt lễ tân: không tìm theo nghĩa, không gọi Ollama');
+  await api('/api/intake/config', { on: true });
   // tắt
   await api('/api/vi/config', { on: false });
   ok(hook('phat tin cho nhom') === '', 'tắt Tiếng Việt: không gửi sổ từ');
@@ -136,7 +146,7 @@ ok(I.parseTicket('{"cat":"ops","difficulty":2,"clean":"Phát tin cho nhóm"}').c
 
   // lệnh
   const tg = reg.find((d) => d.name === 'vi_glossary'); const ta = reg.find((d) => d.name === 'vi_glossary_add');
-  ok(tg.access === 'read' && ta.access === 'edit' && tg.annotations.readOnlyHint && !ta.annotations.destructiveHint, 'lệnh vi_glossary (đọc), vi_glossary_add (edit)');
+  ok(tg.access === 'read' && ta.access === 'files' && ta.noAlways === true && tg.annotations.readOnlyHint && !ta.annotations.destructiveHint, 'lệnh vi_glossary (đọc); vi_glossary_add luôn hỏi người dùng (sổ từ vào lời dặn mọi vai)');
   ok(/Câu đã sửa viết tắt: không/.test((await tg.run({ text: 'ko biet' })).text), 'vi_glossary thử chuẩn hoá câu');
   await ta.run({ term: 'chốt live', meaning: 'chốt đơn trong lúc phát trực tiếp', aliases: ['chot live'] });
   ok(/chốt đơn trong lúc phát trực tiếp/.test(hook('chot live toi nay')) && vi.config().glossary.length === 2, 'vi_glossary_add: AI lưu từ mới, lần sau mọi vai hiểu');
@@ -153,6 +163,8 @@ ok(I.parseTicket('{"cat":"ops","difficulty":2,"clean":"Phát tin cho nhóm"}').c
   const withVi = aiH.withVi('Ngữ cảnh A', [{ role: 'user', content: [{ type: 'text', text: 'nick zalo bi dang xuat' }] }, { role: 'assistant', content: 'x' }, { role: 'user', content: [{ type: 'tool_result', content: 'kq' }] }]);
   ok(/^Ngữ cảnh A\n\nSổ từ Socin/.test(withVi) && /- nick:/.test(withVi), 'socinai.withVi: thêm nghĩa từ theo tin người dùng cuối (bỏ qua kết quả lệnh)');
   ok(aiH.withVi(withVi, [{ role: 'user', content: 'nick zalo bi dang xuat' }]) === withVi, 'không gắn hai lần');
+  const capped = aiH.withVi('x'.repeat(5000), [{ role: 'user', content: 'nick zalo' }], 4000);
+  ok(capped.length <= 4000 && /- nick:/.test(capped), 'giới hạn độ dài: cắt ngữ cảnh cũ, giữ sổ từ');
   const r = await aiH.llmChat([{ role: 'user', content: [{ type: 'text', text: 'phat tin cho nhom khach' }] }], [], 'ctx', '', undefined, undefined, 'qwen3-coder:30b').catch((e) => ({ error: e.message }));
   const chatCall = sent.find((s) => s.u.endsWith('/api/chat'));
   ok(r && chatCall && JSON.stringify(chatCall.b.messages).includes('gửi một tin tới nhiều nhóm'), 'model trên máy nhận sổ từ trong lời dặn');
