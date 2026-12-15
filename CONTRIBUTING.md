@@ -19,7 +19,7 @@ Không cần `npm install`: Socin Studio chỉ dùng thư viện có sẵn của
 
 ## Thêm lệnh cho trợ lý
 
-Mỗi tính năng mới nên có lệnh trong mảng `TOOLS` của `socinai.js` (tên, mô tả, `inputSchema`, mức quyền `read` / `edit` / `files` / `paid`). Lệnh này tự có mặt trong chat, trong bộ hiểu lệnh khi không có model và trong cổng MCP. Thêm test vào `socinaitest.js`.
+Mỗi tính năng mới nên có lệnh trong mảng `TOOLS` của `socinai.js` (tên, mô tả, `inputSchema`, mức quyền `read` / `edit` / `files` / `paid`). Lệnh này tự có mặt trong chat, trong bộ hiểu lệnh khi không có model và trong cổng MCP. Thêm test vào `socinaitest.js`. Hướng dẫn đầy đủ cho plugin: [docs/PLUGIN.md](docs/PLUGIN.md).
 
 ## Quy ước
 
