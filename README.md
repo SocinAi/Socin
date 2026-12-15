@@ -4,7 +4,7 @@
 
 <p align="center">Trợ lý <b>Socin AI</b> chạy ngay trên máy bạn: trò chuyện để mở ứng dụng, kiểm thử repo, triển khai VPS, điều khiển máy từ xa, và kết nối nhiều AI qua MCP.</p>
 
-<p align="center"><a href="LICENSE">AGPL-3.0</a> · Node 18+ · macOS, Windows, Linux · <a href="https://socin.org">socin.org</a></p>
+<p align="center"><a href="LICENSE">AGPL-3.0</a> · Node 18+ · macOS, Windows, Linux · <a href="https://socin.org">socin.org</a> · <a href="README.en.md">English</a></p>
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/samuelmastercheef/socin)](https://m8ven.ai/mcp/samuelmastercheef/socin?s=readme)
 
@@ -257,6 +257,8 @@ Cấu trúc chính:
 | `vps*.js`, `github.js`, `files.js`, `claude.js`, `creator.js`, `remote.js`, `zoom.js` | Từng công cụ |
 
 Thêm tính năng cho trợ lý: thêm lệnh vào mảng `TOOLS` trong `socinai.js`. Lệnh tự có trong chat, bộ hiểu lệnh và cổng MCP. Xem [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Viết plugin mới (tệp khai báo, đăng ký lệnh, mức quyền, test): [docs/PLUGIN.md](docs/PLUGIN.md). Mẫu báo lỗi, đề xuất và pull request ở `.github/`.
 
 ## Giấy phép
 
