@@ -6,6 +6,8 @@
 
 <p align="center"><a href="LICENSE">AGPL-3.0</a> · Node 18+ · macOS, Windows, Linux · <a href="https://socin.org">socin.org</a></p>
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/samuelmastercheef/socin)](https://m8ven.ai/mcp/samuelmastercheef/socin?s=readme)
+
 <p align="center"><img src="docs/screenshot.png" width="860" alt="Socin Studio"></p>
 
 ---
@@ -58,6 +60,13 @@ Mở ở thanh trái Socin Studio → **Socin Code** (`/code.html`). Chọn mộ
 - **CSDL chỉ đọc**: `db_query` chạy một câu SELECT/WITH/EXPLAIN/SHOW/PRAGMA đọc trên SQLite (`sqlite3 -readonly`, không có thì `node:sqlite` chỉ đọc) hoặc Postgres (`psql`, `BEGIN READ ONLY` + `default_transaction_read_only=on`, mật khẩu qua biến môi trường). Câu ghi, nhiều câu, CTE xoá, `SELECT INTO`, hàm đọc file bị chặn trước khi chạy; tối đa 200 dòng; luôn hỏi người dùng. Gắn CSDL ở bảng **Thợ** → *CSDL chỉ đọc* (lưu `socin-studio/code-db.json` mode 600). Nên dùng tài khoản DB chỉ có quyền đọc.
 - **Kiểm định PR tự động**: Socin CI soát diff mỗi PR và báo dấu kiểm riêng **Socin Kiểm định**, xem [docs/socin-studio/socin-ci.md](docs/socin-studio/socin-ci.md#kiểm-định-pr-tầng-3).
 - Mã: `public/tiercore.js` (phạm vi, SQL chỉ đọc, soát diff, hàm thuần), `socinworktree.js`, `delegate` trong `socinroles.js`, `db_query`/`list_workers`/`apply_worker` trong `socincode.js`, `review` trong `socinci.js`. Test: `node tiertest.js`, `node citest.js`.
+
+### Socin làm thợ cho Claude Code (qua Cổng MCP)
+Claude Code (hay Codex, Gemini CLI…) nối vào Cổng MCP làm Điều phối, giao việc code cho đội thợ của Studio trên máy (model Ollama như Qwen3 Coder, OpenCode, jcode, Codex) để đỡ token.
+- Lệnh trên cổng: `worker_projects` (thư mục + việc đang chạy), `worker_delegate` (giao việc, chạy nền, trả mã việc ngay; tham số như `delegate_task` + `path` là repo git đang làm), `worker_job` (tiến độ/kết quả, `wait` tối đa 50 giây), `worker_diff` (danh sách thợ / diff), `worker_apply` (gộp hoặc bỏ), `worker_stop`.
+- An toàn: chỉ nhận repo git có commit, thợ luôn làm trong worktree riêng (`isolate` bắt buộc), file ngoài `scope` bị trả lại. `worker_delegate` (chạy lệnh `verify`) và `worker_apply` là mức `files` + `noAlways`, chú thích phá huỷ: chỉ hiện khi Cổng MCP để quyền **Đầy đủ**, Claude Code hỏi người dùng mỗi lần. Tối đa 3 việc cùng lúc. Danh sách việc nằm trong bộ nhớ (khởi động lại thì mất, worktree của thợ vẫn còn, xem bằng `worker_diff`).
+- Cách dùng: Thư viện → Cổng MCP → quyền Đầy đủ → **Thêm vào Claude Code**; rồi nói với Claude Code kiểu "giao cho thợ Socin thêm test cho src/x.js, verify npm test".
+- Mã: `socinworkers.js`. Test: `node workerstest.js` (OpenCode giả, đi qua `rpc` của cổng), `node hinttest.js`.
 
 ### Vai trò model: Claude điều phối, model trên máy làm thư ký, lõi khác làm thợ phụ
 - **Điều phối** (mặc định AI Socin, tức Claude do admin cài; dự phòng Gemini rồi model trên máy): hiểu yêu cầu, sửa mã nhiều bước, quyết định giao việc.
@@ -215,7 +224,10 @@ Lần đầu dùng model trên máy: bấm **Cài Ollama** (Homebrew trên macOS
 
 - Socin Studio chỉ nghe ở `127.0.0.1` và chặn yêu cầu từ trang web khác (kiểm tra Origin). Nó có quyền vào máy chủ và khoá của bạn, nên **đừng mở cổng ra Internet**. Cần dùng từ xa thì đi qua đường hầm SSH hoặc Tailscale.
 - Cổng MCP mặc định tắt và cần mã Bearer.
+- Xem, đổi cổng MCP và thêm, bật tắt, gỡ máy chủ MCP cần **mã giao diện** (`uiauth.js`, test `uiauthtest.js` + `socinaitest.js`) ở `<workspace>/socin-studio/ui-key` (mode 600). `start.command` mở trang kèm `?k=<mã>`; server đặt cookie `socin_ui` (HttpOnly, SameSite=Strict) rồi bỏ `k` khỏi địa chỉ. Chương trình khác trên máy, kể cả AI đang nối qua cổng MCP, không tự nâng quyền cổng hay đọc mã khoá cổng được. `node server.js` in sẵn địa chỉ có mã.
 - Lệnh thay đổi lớn luôn hỏi trước.
+- **Chú thích lệnh MCP** (`public/aicore.js` `toolHints`, test `hinttest.js`): mỗi lệnh khai đủ `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint` theo hành vi thật (ví dụ `vps_deploy`, `desktop_click` có thể phá huỷ); cổng MCP trả đúng 4 chú thích, model không nhận trường này. Thêm lệnh mới thì khai chú thích và thêm một dòng vào bảng trong `hinttest.js`.
+- **Không ghép đầu vào vào lệnh shell** (`syscmd.js`, test `syscmdtest.js`, `selftest.js`): S Test Hub gọi `git` với URL và nhánh là tham số riêng (trước đây URL có dấu nháy chạy được lệnh chèn); tìm chương trình trong PATH, `gh auth token`, quét cổng `lsof` gọi thẳng chương trình. Shell chỉ còn ở lệnh cố định của Test Hub (npm/pip/go) và lệnh mở app người dùng tự đặt trong `config.json`.
 - Báo lỗ hổng: xem [SECURITY.md](SECURITY.md).
 
 ## Phát triển
