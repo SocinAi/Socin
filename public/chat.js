@@ -326,7 +326,7 @@ function renderMsgs() {
       if (S.editIdx === idx && !busy) { html += `<div class="urow editing"><div class="uedit"><textarea id="ueText" rows="3" aria-label="Sửa câu hỏi">${esc(A.textOf(m))}</textarea><div class="ueb"><span class="mut">Câu trả lời cũ được giữ thành phiên bản trước.</span><button class="ghost sm" data-uecancel>Huỷ</button><button class="sm" data-uesend="${idx}">Gửi</button></div></div></div>`; return; }
       const vi = CC.versionInfo(c, idx);
       const itk = S.intake && S.intake.chatId === c.id && S.intake.idx === idx ? S.intake : null;
-      const itHtml = itk ? `<div class="mut sm intake" title="${esc(itk.reason)}${itk.by === 'model' ? ' · ' + esc(itk.model) + ' · ' + itk.ms + ' ms' : ' · phân loại bằng luật'}">🛎 ${esc(itk.badge)}${itk.suggest === 'code' ? ' · <a href="/code.html">Mở Socin Code</a>' : ''}</div>` : '';
+      const itHtml = itk ? `<div class="mut sm intake" title="${esc(itk.reason)}${itk.by === 'model' ? ' · ' + esc(itk.model) + ' · ' + itk.ms + ' ms' : itk.by === 'semantic' ? ' · tìm theo nghĩa' : ' · phân loại bằng luật'}${itk.clean ? ' · hiểu là: ' + esc(itk.clean) : ''}">🛎 ${esc(itk.badge)}${itk.suggest === 'code' ? ' · <a href="/code.html">Mở Socin Code</a>' : ''}</div>` : '';
       html += `<div class="urow">${bubble}${itHtml}<div class="uacts">${vi ? `<span class="vnav"><button class="ghost xs" data-ver="${idx}:${vi.cur - 1}" ${vi.cur === 0 || busy ? 'disabled' : ''} aria-label="Phiên bản trước">‹</button>${vi.cur + 1}/${vi.total}<button class="ghost xs" data-ver="${idx}:${vi.cur + 1}" ${vi.cur === vi.total - 1 || busy ? 'disabled' : ''} aria-label="Phiên bản sau">›</button></span>` : ''}${busy ? '' : `<a data-ucopy="${idx}">Sao chép</a><a data-uedit="${idx}" title="Sửa câu này rồi gửi lại; câu trả lời cũ giữ thành phiên bản trước">Sửa</a>`}</div></div>`;
       return;
     }
@@ -664,7 +664,7 @@ async function send(text, opt = {}) {
       it = await api('POST', '/api/intake/classify', { text: q, hasImages: images.length > 0, linked: !!S.account.linked, deviceReady: !!(llm && llm.ready), mode: pref, agents: (S.agents || []).map((a) => ({ id: a.id, name: a.name, role: a.role })) }).catch(() => null);
       S.running = null;
       if (it && it.on && it.route && it.route.target !== 'none') {
-        S.intake = { chatId, idx: ((current() || {}).messages || []).length - 1, badge: it.badge, reason: it.route.reason, by: it.ticket.by, model: it.model, ms: it.ms, suggest: it.route.suggest };
+        S.intake = { chatId, idx: ((current() || {}).messages || []).length - 1, badge: it.badge, reason: it.route.reason, by: it.ticket.by, model: it.model, ms: it.ms, suggest: it.route.suggest, clean: it.clean ? it.clean.text : '' };
         if (it.note) context = context ? context + '\n\n' + it.note : it.note;
       } else it = null;
     }
@@ -997,8 +997,9 @@ function renderModelPop() {
     ${local}${l.installing && !l.installing.running && l.installing.text ? `<div class="sm ${l.installing.ok ? '' : 'err'}">${esc(l.installing.text)}</div>` : ''}
     ${machineBox(l)}
     ${webHtml()}
-    <h4>Lễ tân</h4><div id="intakeBox" class="sm mut">Đang đọc…</div>`;
-  renderIntakeBox();
+    <h4>Lễ tân</h4><div id="intakeBox" class="sm mut">Đang đọc…</div>
+    <h4>Tiếng Việt</h4><div id="viBox" class="sm mut">Đang đọc…</div>`;
+  renderIntakeBox(); renderViBox();
   pop.querySelectorAll('[data-m]').forEach((el) => { el.onclick = async () => { S.llm = await api('POST', '/api/ai/llm/config', { mode: el.dataset.m }); renderModelBtn(); renderModelPop(); }; });
   pop.querySelectorAll('[data-model]').forEach((el) => { el.onclick = async () => { S.llm = await api('POST', '/api/ai/llm/config', { model: el.dataset.model }); renderModelPop(); }; });
   const saveMachine = async (patch) => { S.llm = await api('POST', '/api/ai/llm/config', patch).catch((er) => { alert(er.message); return S.llm; }); renderModelPop(); };
@@ -1028,6 +1029,34 @@ async function renderIntakeBox() {
   $('itOn').onchange = (e) => save({ on: e.target.checked });
   $('itEasy').onchange = (e) => save({ localEasy: e.target.checked });
   $('itThr').onchange = (e) => save({ autoThread: e.target.checked });
+}
+/** Tiếng Việt: sổ từ Socin, chuẩn hoá câu không dấu/viết tắt, tìm loại việc theo nghĩa, model nào hiểu tiếng Việt. */
+async function renderViBox() {
+  const el = $('viBox'); if (!el) return;
+  let d; try { d = await api('GET', '/api/vi'); } catch (e) { el.textContent = e.message; return; }
+  const c = d.config; const LV = { good: 'ok', ok: '', weak: 'err' };
+  const rows = (d.models || []).filter((m) => m.model).map((m) => `<div>${esc(m.label)}: <b>${esc(m.model)}</b> <span class="tag ${LV[m.vi.level] || ''}">${esc(m.vi.label)}</span>${m.vi.enough ? '' : ` <span class="mut">${esc(m.vi.note)}</span>`}</div>`).join('');
+  el.className = 'sm';
+  el.innerHTML = `<label class="row"><input type="checkbox" id="viOn" ${c.on ? 'checked' : ''}> Gửi kèm sổ từ Socin cho mọi AI (chỉ những từ có trong câu)</label>
+    <label class="row"><input type="checkbox" id="viRestore" ${c.restore ? 'checked' : ''}> Lễ tân thêm dấu cho câu gõ không dấu, sửa viết tắt (ko, dc, mk...) trước khi giao việc</label>
+    <label class="row"><input type="checkbox" id="viSem" ${c.semantic ? 'checked' : ''}> Chưa có model chat: tìm loại việc theo nghĩa bằng ${esc(d.embedModel)} và câu mẫu</label>
+    <label class="row"><input type="checkbox" id="viBuiltin" ${c.builtin ? 'checked' : ''}> Dùng ${d.builtin} từ có sẵn của Socin (phát tin, nick, chốt đơn, ib...)</label>
+    <div class="mut">Từ riêng của bạn, mỗi dòng <code>từ, cách gõ khác = nghĩa</code>. Đang dùng ${d.total} từ.</div>
+    <textarea id="viGloss" rows="4" style="width:100%" placeholder="kéo mem, keo mem = mời thêm người vào nhóm Zalo">${esc(d.glossaryText || '')}</textarea>
+    <div class="row"><button class="ghost sm" id="viSave">Lưu sổ từ</button><input id="viTry" placeholder="Thử: ko biet phat tin cho nhom zl" style="flex:1"><button class="ghost sm" id="viTryBtn">Thử</button></div>
+    <div id="viMsg" class="sm"></div>
+    ${rows ? `<div class="mut" style="margin-top:6px">Model đang dùng hiểu tiếng Việt thế nào:</div>${rows}<div class="mut">Claude, Gemini, Qwen từ 27B trở lên hiểu tiếng Việt tốt. Model 4B–8B chỉ nên tóm tắt, phân loại.</div>` : ''}`;
+  const save = async (patch) => { await api('POST', '/api/vi/config', patch).catch((er) => alert(er.message)); renderViBox(); };
+  $('viOn').onchange = (e) => save({ on: e.target.checked });
+  $('viRestore').onchange = (e) => save({ restore: e.target.checked });
+  $('viSem').onchange = (e) => save({ semantic: e.target.checked });
+  $('viBuiltin').onchange = (e) => save({ builtin: e.target.checked });
+  $('viSave').onclick = () => save({ glossaryText: $('viGloss').value });
+  $('viTryBtn').onclick = async () => {
+    const t = $('viTry').value.trim(); if (!t) return;
+    const r = await api('POST', '/api/vi/normalize', { text: t }).catch((er) => ({ error: er.message }));
+    $('viMsg').innerHTML = r.error ? `<span class="err">${esc(r.error)}</span>` : `<div>Sửa viết tắt: <b>${esc(r.clean.text)}</b>${r.noAccent ? ' (câu không dấu: lễ tân có model sẽ thêm dấu)' : ''}</div>${r.semantic ? `<div class="mut">Gần nhất theo nghĩa: loại ${esc(r.semantic.cat)} (${r.semantic.score})</div>` : ''}${r.note ? `<pre class="mut" style="white-space:pre-wrap">${esc(r.note)}</pre>` : ''}`;
+  };
 }
 // Tìm web: AI tự gọi web_search khi cần. Nguồn Tự động = máy chủ Socin (nếu admin đã bật) rồi tới tìm ngay trên máy (mặc định DuckDuckGo, không cần khoá).
 const WEB_SRC = { auto: 'Tự động', socin: 'Chỉ qua Socin', device: 'Chỉ trên máy' };
