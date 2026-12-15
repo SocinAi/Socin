@@ -374,6 +374,8 @@ const flowHandle = require('./socinflow')({ WS, json, body, ai: aiHandle });
 const codeHandle = require('./socincode')({ WS, json, body });
 const rolesHandle = require('./socinroles')({ WS, json, body, ai: aiHandle });
 codeHandle.setDelegate(rolesHandle.delegate, rolesHandle.killDelegate, rolesHandle.lessons, rolesHandle.attempts);
+// Thợ Socin cho AI ngoài (Claude Code… qua Cổng MCP): giao việc code, xem tiến độ, xem diff, gộp
+require('./socinworkers')({ ai: aiHandle, code: codeHandle, roles: rolesHandle });
 // Socin CI: agent Kiểm định PR dùng vai Điều phối (Claude…) để đọc diff, chỉ đọc
 ciHandle.setReviewer(rolesHandle.ask);
 // Trí nhớ về người dùng (chung cho mọi cuộc trò chuyện): thư ký tự rút, người dùng xem/sửa/xoá

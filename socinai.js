@@ -453,7 +453,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   const saveMcp = (c) => wj(F.mcp, c, 0o600);
   const ensureToken = () => { const c = mcpCfg(); if (!c.token) { c.token = crypto.randomBytes(24).toString('base64url'); saveMcp(c); } return c; };
   const mcpLog = [];
-  const INSTRUCTIONS = 'Socin Studio (Socin) trên máy người dùng: mở và vận hành các ứng dụng Socin (S Build Hub, S Test Hub, S VPS, Zoom worker, S Remote, S Creator...) và Socin app.socin.org. Gọi hub_status trước để biết máy đang có gì. Trả lời người dùng bằng tiếng Việt.';
+  const INSTRUCTIONS = 'Socin Studio (Socin) trên máy người dùng: mở và vận hành các ứng dụng Socin (S Build Hub, S Test Hub, S VPS, Zoom worker, S Remote, S Creator...) và Socin app.socin.org. Gọi hub_status trước để biết máy đang có gì. Việc code giao được cho đội thợ trên máy (model Ollama, OpenCode…): worker_delegate (path = repo git đang làm) → worker_job (chờ kết quả) → worker_diff (đọc diff) → worker_apply (gộp; cổng phải để quyền Đầy đủ). Trả lời người dùng bằng tiếng Việt.';
   const mcpVisible = (defs, mode) => defs.filter((d) => (mode === 'full' ? true : mode === 'edit' ? d.access === 'read' || d.access === 'edit' : d.access === 'read'));
   async function rpc(msg) {
     const reply = (result) => ({ jsonrpc: '2.0', id: msg.id ?? null, result });
