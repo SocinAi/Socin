@@ -49,7 +49,7 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
     const h = { online, socin: socinUp && (!ai.socinLinked || ai.socinLinked()), device, gemini: !!key, claude: !!which('claude'), jcode: !!which('jcode'), opencode: !!which('opencode'), opencodeCloud: R.opencodeCloud(c.opencode.model), codex: !!which('codex'), codexOss: c.codex.oss };
     healthCache = { at: Date.now(), h };
     // Có mạng lại: lõi đám mây đang nghỉ vì mất kết nối được thử lại ngay (lỗi khoá/hạn mức vẫn nghỉ đủ giờ)
-    if (online) for (const [e, x] of Object.entries(cool)) if (x.cls === 'network' && h[e]) cool = R.noteOk(cool, e);
+    if (online) for (const [e, x] of Object.entries(cool)) if (x.cls === 'network' && (h[e] || (e === 'opencode-cloud' && h.opencode))) cool = R.noteOk(cool, e);
     return h;
   }
   // ---------- lõi đang tạm nghỉ + nhật ký lần chuyển ----------

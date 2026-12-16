@@ -223,6 +223,7 @@ const a = (s) => ({ role: 'assistant', content: txt(s) });
   const ocCfg = { opencode: { model: FREE }, device: { worker: 'qwen-tho' } };
   ok(R.opencodeModel(ocCfg, { online: true, device: true }).model === FREE && R.opencodeModel(ocCfg, { online: false, device: true }).model === 'ollama/qwen-tho', 'có mạng dùng model miễn phí, mất mạng dùng Thợ trên máy');
   ok(R.opencodeModel(ocCfg, { online: true, device: true }, '', true).model === 'ollama/qwen-tho' && R.opencodeModel({}, { online: true, device: true }, 'chung').model === 'ollama/chung' && R.opencodeModel(ocCfg, { online: false, device: false }).model === '', 'model miễn phí đang nghỉ thì về Ollama; không chọn thì model chung');
+  ok(R.opencodeModel(ocCfg, { online: true, device: false }, '', true).model === FREE && R.opencodeModel({}, { online: true, device: false }).model === '', 'không có Ollama: vẫn dùng model đã chọn dù đang nghỉ, không để OpenCode tự chọn');
   ok(R.usable('opencode', { online: true, device: false, opencode: true, opencodeCloud: true }) && !R.usable('opencode', { online: false, device: false, opencode: true, opencodeCloud: true }) && !R.usable('opencode', { online: true, device: false, opencode: true }), 'OpenCode không cần Ollama khi chọn model miễn phí và có mạng');
   const ocPrev = JSON.parse(fs.readFileSync(path.join(WS, 'socin-studio', 'roles.json'), 'utf8'));
   fs.writeFileSync(path.join(WS, 'socin-studio', 'roles.json'), JSON.stringify({ ...ocPrev, opencode: { model: FREE } }));

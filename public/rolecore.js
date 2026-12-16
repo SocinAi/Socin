@@ -60,7 +60,9 @@
     const m = (c && c.opencode && c.opencode.model) || ''; const hh = h || {};
     if (opencodeCloud(m) && hh.online && !skipCloud) return { model: m, cloud: true };
     const w = (c && c.device && c.device.worker) || localModel || '';
-    return { model: hh.device && w ? 'ollama/' + w : '', cloud: false };
+    if (hh.device && w) return { model: 'ollama/' + w, cloud: false };
+    // không có Ollama: vẫn dùng model đã chọn (dù đang nghỉ) thay vì để OpenCode tự lấy model mặc định
+    return opencodeCloud(m) && hh.online ? { model: m, cloud: true } : { model: '', cloud: false };
   }
   // device: model Ollama riêng cho từng vai ('' = model chung ở nút Model). team: đội model tại máy
   // (design = Claude chỉ thiết kế + duyệt, thợ tại máy code; verify = lệnh kiểm tra mặc định; rounds = số lần thợ tự sửa khi test đỏ; steps = số bước tối đa).
