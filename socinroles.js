@@ -343,7 +343,9 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
         // hoặc model miễn phí của OpenCode (vd DeepSeek V4.1 Flash free) khi đã chọn và có mạng
         const llm = await ai.llmStatus().catch(() => null);
         oc = R.opencodeModel(c, h, llm && llm.config.model, R.cooling(cool, 'opencode-cloud'));
-        args = ['run', ...(oc.model ? ['--model', oc.model] : []), prompt];
+        // --auto: tự duyệt quyền sửa file (OpenCode 2.x dừng chờ bấm duyệt nếu thiếu); chỉ bật trong worktree riêng của thợ
+        const auto = box ? ['--auto'] : [];
+        args = ['run', ...(oc.model ? ['--model', oc.model] : []), ...auto, prompt];
       } else if (engine === 'jcode') {
         const off = !h.online; const llm = off || c.jcode.provider === 'ollama' ? (await ai.llmStatus().catch(() => null)) : null;
         const provider = off ? 'ollama' : c.jcode.provider;
@@ -364,7 +366,7 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
           logSwitch({ role: 'worker', from: 'opencode', to: 'opencode', why: `${oc.model} lỗi, chạy lại bằng ${fb.model}` });
           if (box) { spawnSync('git', ['checkout', '--', '.'], { cwd, stdio: 'ignore' }); spawnSync('git', ['clean', '-fdq'], { cwd, stdio: 'ignore' }); }
           extra = `${oc.model} lỗi (${err.slice(0, 200)}), đã chạy lại bằng ${fb.model}.\n`;
-          args = ['run', '--model', fb.model, prompt]; oc = fb;
+          args = ['run', '--model', fb.model, ...(box ? ['--auto'] : []), prompt]; oc = fb;
           r = await runCli(bin, args, cwd, session, timeoutSec);
         }
       } else if (oc && oc.cloud && r.code === 0) cool = R.noteOk(cool, 'opencode-cloud');
