@@ -46,10 +46,10 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
     }
     let device = false;
     if (models) { try { const st = await ai.llmStatus(); device = !!st.ready; } catch { device = models.length > 0; } }
-    const h = { online, socin: socinUp && (!ai.socinLinked || ai.socinLinked()), device, gemini: !!key, claude: !!which('claude'), jcode: !!which('jcode'), opencode: !!which('opencode'), codex: !!which('codex'), codexOss: c.codex.oss };
+    const h = { online, socin: socinUp && (!ai.socinLinked || ai.socinLinked()), device, gemini: !!key, claude: !!which('claude'), jcode: !!which('jcode'), opencode: !!which('opencode'), opencodeCloud: R.opencodeCloud(c.opencode.model), codex: !!which('codex'), codexOss: c.codex.oss };
     healthCache = { at: Date.now(), h };
     // Có mạng lại: lõi đám mây đang nghỉ vì mất kết nối được thử lại ngay (lỗi khoá/hạn mức vẫn nghỉ đủ giờ)
-    if (online) for (const [e, x] of Object.entries(cool)) if (x.cls === 'network' && h[e]) cool = R.noteOk(cool, e);
+    if (online) for (const [e, x] of Object.entries(cool)) if (x.cls === 'network' && (h[e] || (e === 'opencode-cloud' && h.opencode))) cool = R.noteOk(cool, e);
     return h;
   }
   // ---------- lõi đang tạm nghỉ + nhật ký lần chuyển ----------
@@ -329,7 +329,7 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
     let verified = null; // true/false khi có lệnh kiểm tra, null khi không kiểm
     const before = gitShort(cwd);
     const timeoutSec = Math.max(60, Math.min(1800, Number(a.timeout) || 900));
-    let text = '', ok = true, extra = '';
+    let text = '', ok = true, extra = '', oc = null;
     if (agent) {
       const r = await localAgent(box, { prompt, scope, verify: verifyCmd, rounds: Number.isFinite(+a.rounds) ? Math.max(0, Math.min(5, Math.round(+a.rounds))) : c.team.rounds, steps: c.team.steps, model: c.device.worker, timeoutSec }, session, ct);
       ok = r.ok; text = r.text; if (r.verified !== undefined) verified = r.verified;
@@ -340,9 +340,12 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
       let args;
       if (engine === 'opencode') {
         // OpenCode chạy trong thư mục làm việc (worktree); model: Thợ của đội, không thì model chung ở nút Model
+        // hoặc model miễn phí của OpenCode (vd DeepSeek V4.1 Flash free) khi đã chọn và có mạng
         const llm = await ai.llmStatus().catch(() => null);
-        const model = c.device.worker || (llm && llm.config.model) || '';
-        args = ['run', ...(model ? ['--model', 'ollama/' + model] : []), prompt];
+        oc = R.opencodeModel(c, h, llm && llm.config.model, R.cooling(cool, 'opencode-cloud'));
+        // --auto: tự duyệt quyền sửa file (OpenCode 2.x dừng chờ bấm duyệt nếu thiếu); chỉ bật trong worktree riêng của thợ
+        const auto = box ? ['--auto'] : [];
+        args = ['run', ...(oc.model ? ['--model', oc.model] : []), ...auto, prompt];
       } else if (engine === 'jcode') {
         const off = !h.online; const llm = off || c.jcode.provider === 'ollama' ? (await ai.llmStatus().catch(() => null)) : null;
         const provider = off ? 'ollama' : c.jcode.provider;
@@ -353,9 +356,22 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
         args = ['exec', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-C', cwd, '-o', outFile, ...(c.codex.oss || !h.online ? ['--oss'] : []), prompt];
         extra = outFile;
       }
-      const r = await runCli(bin, args, cwd, session, timeoutSec);
+      let r = await runCli(bin, args, cwd, session, timeoutSec);
+      // model miễn phí của OpenCode lỗi (hết lượt, hết đợt miễn phí, mất mạng): nghỉ model đó một lúc, chạy lại bằng Ollama trên máy
+      if (oc && oc.cloud && !r.killed && r.code !== 0) {
+        const err = (r.err || r.out).trim().split('\n').slice(-3).join(' ');
+        cool = R.noteFail(cool, 'opencode-cloud', { error: err, status: /FreeTierError|403/.test(err) ? 403 : /429|rate.?limit/i.test(err) ? 429 : 500 });
+        const fb = R.opencodeModel(c, h, (await ai.llmStatus().catch(() => null) || { config: {} }).config.model, true);
+        if (fb.model) {
+          logSwitch({ role: 'worker', from: 'opencode', to: 'opencode', why: `${oc.model} lỗi, chạy lại bằng ${fb.model}` });
+          if (box) { spawnSync('git', ['checkout', '--', '.'], { cwd, stdio: 'ignore' }); spawnSync('git', ['clean', '-fdq'], { cwd, stdio: 'ignore' }); }
+          extra = `${oc.model} lỗi (${err.slice(0, 200)}), đã chạy lại bằng ${fb.model}.\n`;
+          args = ['run', '--model', fb.model, ...(box ? ['--auto'] : []), prompt]; oc = fb;
+          r = await runCli(bin, args, cwd, session, timeoutSec);
+        }
+      } else if (oc && oc.cloud && r.code === 0) cool = R.noteOk(cool, 'opencode-cloud');
       if (engine === 'codex') { try { text = fs.readFileSync(extra, 'utf8').trim(); fs.unlinkSync(extra); } catch {} if (!text) text = r.out.trim().slice(-4000); }
-      else if (engine === 'opencode') text = r.out.trim().slice(-6000);
+      else if (engine === 'opencode') text = extra + (oc && oc.model ? `[OpenCode · ${oc.model}]\n` : '') + r.out.trim().slice(-6000);
       else text = jcodeText(r.out);
       if (r.killed) { ok = false; text = `Đã dừng thợ phụ (${r.killed}).\n` + text; }
       else if (r.code !== 0) { ok = false; text = `${R.ENGINES[engine].label} thoát mã ${r.code}: ${(r.err || r.out).trim().split('\n').slice(-6).join('\n')}`; }
@@ -449,8 +465,8 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
     const c = config(); const h = await health(force);
     const picks = {}; for (const r of R.ROLE_IDS) { const p = R.pick(r, c, h, cool); picks[r] = { engine: p.engines[0] || '', label: p.engines[0] ? R.ENGINES[p.engines[0]].label : 'chưa có', reason: p.reason }; }
     const deviceModels = (ai.listModels ? await ai.listModels().catch(() => null) : null) || [];
-    return { config: c, health: h, picks, deviceModels, machine: ai.machine ? ai.machine() : null, roles: R.ROLES, engines: R.ENGINES, geminiModels: R.GEMINI_MODELS, claudeModels: R.CLAUDE_MODELS, geminiKey: !!geminiKey(), usage: R.usageSummary(usage(), 7),
-      cooling: Object.entries(cool).filter(([e]) => R.cooling(cool, e)).map(([e, x]) => ({ engine: e, label: (R.ENGINES[e] || {}).label || e, why: R.COOL_LABEL[x.cls], error: x.error, secondsLeft: Math.round((x.until - Date.now()) / 1000) })),
+    return { config: c, health: h, picks, deviceModels, machine: ai.machine ? ai.machine() : null, roles: R.ROLES, engines: R.ENGINES, geminiModels: R.GEMINI_MODELS, claudeModels: R.CLAUDE_MODELS, opencodeModels: R.OPENCODE_MODELS, geminiKey: !!geminiKey(), usage: R.usageSummary(usage(), 7),
+      cooling: Object.entries(cool).filter(([e]) => R.cooling(cool, e)).map(([e, x]) => ({ engine: e, label: e === 'opencode-cloud' ? 'OpenCode · model miễn phí' : (R.ENGINES[e] || {}).label || e, why: R.COOL_LABEL[x.cls], error: x.error, secondsLeft: Math.round((x.until - Date.now()) / 1000) })),
       switches: switches().slice(0, 20) };
   }
 
@@ -465,7 +481,7 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
       if (r === 'status' && !post) return json(res, 200, await status(u.searchParams.get('refresh') === '1')), true;
       if (r === 'config' && post) {
         const b = await body(req);
-        wj(F.cfg, R.cleanConfig({ ...config(), ...b, roles: { ...config().roles, ...(b.roles || {}) }, gemini: { ...config().gemini, ...(b.gemini || {}) }, jcode: { ...config().jcode, ...(b.jcode || {}) }, claude: { ...config().claude, ...(b.claude || {}) }, codex: { ...config().codex, ...(b.codex || {}) }, device: { ...config().device, ...(b.device || {}) }, team: { ...config().team, ...(b.team || {}) } }));
+        wj(F.cfg, R.cleanConfig({ ...config(), ...b, roles: { ...config().roles, ...(b.roles || {}) }, gemini: { ...config().gemini, ...(b.gemini || {}) }, jcode: { ...config().jcode, ...(b.jcode || {}) }, claude: { ...config().claude, ...(b.claude || {}) }, codex: { ...config().codex, ...(b.codex || {}) }, opencode: { ...config().opencode, ...(b.opencode || {}) }, device: { ...config().device, ...(b.device || {}) }, team: { ...config().team, ...(b.team || {}) } }));
         if (typeof b.geminiKey === 'string') { const k = b.geminiKey.trim(); if (k && !/^[\w-]{20,120}$/.test(k)) bad('Khoá Gemini không đúng dạng (lấy ở aistudio.google.com/apikey).'); wj(F.keys, { ...rj(F.keys, {}), gemini: k }, 0o600); }
         healthCache = null;
         return json(res, 200, await status(true)), true;

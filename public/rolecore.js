@@ -15,7 +15,7 @@
     device: { label: 'Model trên máy (Ollama)', cloud: false, chat: true, note: 'Miễn phí, mã không rời máy, chạy cả khi mất mạng' },
     gemini: { label: 'Gemini (khoá riêng)', cloud: true, chat: true, note: 'Khoá Google AI Studio của anh, có gói miễn phí theo hạn mức của Google' },
     jcode: { label: 'jcode', cloud: false, chat: false, cli: 'jcode', note: 'Lõi agent mã nguồn mở (MIT), nhận cả việc code lớn; dùng Ollama khi mất mạng' },
-    opencode: { label: 'OpenCode', cloud: false, chat: false, cli: 'opencode', note: 'Agent code mã nguồn mở (MIT) chạy bằng Ollama trên máy; Socin truyền model Thợ (ollama/<model>)' },
+    opencode: { label: 'OpenCode', cloud: false, chat: false, cli: 'opencode', note: 'Agent code mã nguồn mở (MIT). Mặc định chạy model Thợ trên máy (ollama/<model>); có thể chọn model miễn phí của OpenCode (vd DeepSeek V4.1 Flash free, cần mạng, chỉ chạy trong OpenCode), lỗi thì tự quay về Ollama' },
     codex: { label: 'Codex (OpenAI)', cloud: true, chat: false, cli: 'codex', note: 'Cần đăng nhập ChatGPT hoặc khoá API của chính anh' },
   };
   // Vai trò. order: thứ tự lõi mặc định (lõi đầu tiên dùng được sẽ được chọn).
@@ -49,9 +49,24 @@
   const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite'];
   // Model cho lõi Claude Code ('' = mặc định của Claude Code; tên ngắn sonnet/opus/haiku hoặc mã đầy đủ claude-…)
   const CLAUDE_MODELS = ['', 'sonnet', 'opus', 'haiku'];
+  // Model miễn phí của OpenCode (gói Zen, có thời hạn, OpenCode đổi danh sách thường xuyên). Chỉ gọi được từ chính lệnh opencode
+  // (gọi thẳng API bị 403 FreeTierError), nên Socin chỉ truyền --model cho opencode run. Chỉ gợi ý model OpenCode ghi
+  // "không lưu dữ liệu, không dùng để huấn luyện"; model khác người dùng tự gõ. '' = model Thợ trên máy qua Ollama.
+  const OPENCODE_MODELS = ['', 'opencode/deepseek-v4.1-flash-free', 'opencode/hy4-flash-free'];
+  /** Model OpenCode chạy trên mạng (không phải ollama/…). */
+  const opencodeCloud = (m) => !!m && !/^ollama\//.test(m);
+  /** Chọn --model cho opencode run: model OpenCode đã chọn khi có mạng (và chưa bị tạm nghỉ), không thì model Thợ trên máy qua Ollama. */
+  function opencodeModel(c, h, localModel, skipCloud) {
+    const m = (c && c.opencode && c.opencode.model) || ''; const hh = h || {};
+    if (opencodeCloud(m) && hh.online && !skipCloud) return { model: m, cloud: true };
+    const w = (c && c.device && c.device.worker) || localModel || '';
+    if (hh.device && w) return { model: 'ollama/' + w, cloud: false };
+    // không có Ollama: vẫn dùng model đã chọn (dù đang nghỉ) thay vì để OpenCode tự lấy model mặc định
+    return opencodeCloud(m) && hh.online ? { model: m, cloud: true } : { model: '', cloud: false };
+  }
   // device: model Ollama riêng cho từng vai ('' = model chung ở nút Model). team: đội model tại máy
   // (design = Claude chỉ thiết kế + duyệt, thợ tại máy code; verify = lệnh kiểm tra mặc định; rounds = số lần thợ tự sửa khi test đỏ; steps = số bước tối đa).
-  const DEFAULTS = { roles: { lead: 'auto', clerk: 'auto', worker: 'auto' }, gemini: { model: 'gemini-2.5-flash' }, jcode: { provider: 'auto', model: '' }, claude: { model: '' }, codex: { oss: false }, device: { lead: '', clerk: '', worker: '' }, team: { design: false, verify: '', rounds: 2, steps: 40, attempts: 1, review: 'auto', memory: true }, compressAt: 12000, keepRecent: 8, offlineAuto: true };
+  const DEFAULTS = { roles: { lead: 'auto', clerk: 'auto', worker: 'auto' }, gemini: { model: 'gemini-2.5-flash' }, jcode: { provider: 'auto', model: '' }, claude: { model: '' }, codex: { oss: false }, device: { lead: '', clerk: '', worker: '' }, opencode: { model: '' }, team: { design: false, verify: '', rounds: 2, steps: 40, attempts: 1, review: 'auto', memory: true }, compressAt: 12000, keepRecent: 8, offlineAuto: true };
   // Soát chéo: '' = tắt, 'auto' = model khác thợ (Claude Code → Gemini → AI Socin → Thư ký trên máy), hoặc chọn hẳn một lõi
   const REVIEW_OPTS = ['', 'auto', 'claude', 'gemini', 'socin', 'device'];
   const REVIEW_ORDER = ['claude', 'gemini', 'socin', 'device'];
@@ -69,11 +84,12 @@
     const jp = x.jcode && typeof x.jcode.provider === 'string' && /^[\w-]{2,40}$/.test(x.jcode.provider) ? x.jcode.provider : 'auto';
     const jm = x.jcode && typeof x.jcode.model === 'string' && /^[\w.:\/-]{0,80}$/.test(x.jcode.model) ? x.jcode.model : '';
     const cm = x.claude && typeof x.claude.model === 'string' && /^(|[a-z][\w.\[\]-]{1,60})$/.test(x.claude.model) ? x.claude.model : '';
+    const om = x.opencode && typeof x.opencode.model === 'string' && /^(|[\w.-]{2,40}\/[\w.:-]{2,80})$/.test(x.opencode.model) ? x.opencode.model : '';
     const dv = {}; for (const r of ROLE_IDS) { const v = x.device && x.device[r]; dv[r] = typeof v === 'string' && MODEL_RE.test(v) ? v : ''; }
     const tm = x.team && typeof x.team === 'object' ? x.team : {};
     const team = { design: !!tm.design, verify: cleanVerify(tm.verify), rounds: num(tm.rounds, 0, 5, DEFAULTS.team.rounds), steps: num(tm.steps, 5, 120, DEFAULTS.team.steps),
       attempts: num(tm.attempts, 1, 3, DEFAULTS.team.attempts), review: REVIEW_OPTS.includes(tm.review) ? tm.review : DEFAULTS.team.review, memory: tm.memory !== false };
-    return { roles, gemini: { model: gm }, jcode: { provider: jp, model: jm }, claude: { model: cm }, codex: { oss: !!(x.codex && x.codex.oss) }, device: dv, team, compressAt: num(x.compressAt, 3000, 200000, DEFAULTS.compressAt), keepRecent: num(x.keepRecent, 2, 40, DEFAULTS.keepRecent), offlineAuto: x.offlineAuto !== false };
+    return { roles, gemini: { model: gm }, jcode: { provider: jp, model: jm }, claude: { model: cm }, codex: { oss: !!(x.codex && x.codex.oss) }, device: dv, opencode: { model: om }, team, compressAt: num(x.compressAt, 3000, 200000, DEFAULTS.compressAt), keepRecent: num(x.keepRecent, 2, 40, DEFAULTS.keepRecent), offlineAuto: x.offlineAuto !== false };
   }
 
   /** Lõi nào đang dùng được. health: { online, socin, device, gemini, jcode, codex } (true/false). */
@@ -82,8 +98,8 @@
     if (e.cloud && !h.online && engine !== 'codex') return false;
     // jcode chạy được khi mất mạng nếu máy có Ollama (jcode dùng Ollama làm model)
     if (engine === 'jcode') return !!h.jcode && (h.online || !!h.device);
-    // OpenCode dùng Ollama trên máy: cần có Ollama, không cần mạng
-    if (engine === 'opencode') return !!h.opencode && !!h.device;
+    // OpenCode: dùng Ollama trên máy (không cần mạng), hoặc model miễn phí của OpenCode khi có mạng
+    if (engine === 'opencode') return !!h.opencode && (!!h.device || (!!h.opencodeCloud && !!h.online));
     // Codex chạy offline được khi bật --oss (gpt-oss qua Ollama)
     if (engine === 'codex') return !!h.codex && (h.online || (!!h.codexOss && !!h.device));
     return !!h[engine];
@@ -394,5 +410,5 @@
     return `- ${ts} · ${who}: ${tag}${String(text).replace(/\s+/g, ' ').trim().slice(0, 600)}`;
   }
 
-  return { failClass, coolMs, COOL_LABEL, noteFail, noteOk, cooling, byHealth, ENGINES, ROLES, ROLE_IDS, GEMINI_MODELS, CLAUDE_MODELS, CC_TOOL_RULE, claudeCodePrompt, parseClaudeCode, REVIEW_OPTS, diffSize, pickBest, reviewEngine, reviewPrompt, parseReview, lessonLine, relevantLessons, DEFAULTS, TEAM_RULE, WORKER_SYSTEM, TEAM_WORKER_ORDER, cleanVerify, cleanConfig, usable, pick, tokens, msgText, historyTokens, safeCut, compressPlan, compressPrompt, roughSummary, applySummary, classify, workerPrompt, toOpenAI, toOpenAITools, fromOpenAI, addUsage, usageSummary, journalLine };
+  return { failClass, coolMs, COOL_LABEL, noteFail, noteOk, cooling, byHealth, ENGINES, ROLES, ROLE_IDS, GEMINI_MODELS, CLAUDE_MODELS, OPENCODE_MODELS, opencodeCloud, opencodeModel, CC_TOOL_RULE, claudeCodePrompt, parseClaudeCode, REVIEW_OPTS, diffSize, pickBest, reviewEngine, reviewPrompt, parseReview, lessonLine, relevantLessons, DEFAULTS, TEAM_RULE, WORKER_SYSTEM, TEAM_WORKER_ORDER, cleanVerify, cleanConfig, usable, pick, tokens, msgText, historyTokens, safeCut, compressPlan, compressPrompt, roughSummary, applySummary, classify, workerPrompt, toOpenAI, toOpenAITools, fromOpenAI, addUsage, usageSummary, journalLine };
 });

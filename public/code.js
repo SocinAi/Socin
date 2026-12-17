@@ -631,6 +631,14 @@ function claudeBox(st) {
       <select id="ccModel" title="Model Claude Code dùng khi làm Điều phối">${[...new Set([...list, c.model || ''])].map((m) => `<option value="${esc(m)}" ${(c.model || '') === m ? 'selected' : ''}>${m ? esc(m) : 'Model mặc định'}</option>`).join('')}</select>
       <button class="ghost sm" id="ccTest" ${st.health.claude ? '' : 'disabled'}>Thử</button></div><div class="sm mut" id="ccRes"></div>`;
 }
+/** Lõi OpenCode: model Thợ trên máy (Ollama) hoặc model miễn phí của OpenCode (chỉ chạy trong lệnh opencode, cần mạng, có thời hạn). */
+function opencodeBox(st) {
+  const c = (st.config.opencode || {}); const list = st.opencodeModels || [''];
+  const name = (m) => (m ? m.replace(/^opencode\//, '') + ' (miễn phí, cần mạng)' : 'Model Thợ trên máy (Ollama)');
+  return `<div class="row sm"><span style="flex:1">${st.health.opencode ? '✓' : '✗'} <b>OpenCode</b> ${st.health.opencode ? 'đã cài' : 'chưa cài (opencode.ai)'}</span>
+      <select id="ocModel" title="Model OpenCode dùng khi làm Thợ phụ">${[...new Set([...list, c.model || ''])].map((m) => `<option value="${esc(m)}" ${(c.model || '') === m ? 'selected' : ''}>${esc(name(m))}</option>`).join('')}</select></div>
+    ${c.model ? '<div class="sm mut">Model miễn phí có thời hạn, OpenCode có thể ngừng bất cứ lúc nào; lỗi hoặc mất mạng thì Socin tự chạy lại bằng model Thợ trên máy. Mã gửi lên máy chủ OpenCode, không dùng cho dự án có bí mật.</div>' : ''}`;
+}
 function renderRoles(st) {
   const box = $('rolesBox'); if (!box) return;
   if (!st) { box.innerHTML = '<p class="sm mut">Không đọc được vai trò model.</p>'; return; }
@@ -645,6 +653,7 @@ function renderRoles(st) {
       <select id="gemModel">${st.geminiModels.map((m) => `<option ${st.config.gemini.model === m ? 'selected' : ''}>${m}</option>`).join('')}</select><button class="ghost sm" id="gemSave">Lưu</button></div>
     ${failoverBox(st)}
     ${claudeBox(st)}
+    ${opencodeBox(st)}
     ${teamBox(st)}
     <div class="sm mut">7 ngày: đám mây ${n(u.cloud)} token · trên máy ${n(u.local)} token · thư ký tiết kiệm ${n(u.saved)} token. Chưa có jcode/Codex thì cài theo hướng dẫn của từng dự án, Socin tự nhận.</div>`;
   box.querySelectorAll('select[data-role]').forEach((el) => { el.onchange = async () => renderRoles(await api('POST', '/api/roles/config', { roles: { [el.dataset.role]: el.value } }).catch((e) => (alert(e.message), st))); });
@@ -662,6 +671,7 @@ function renderRoles(st) {
     const cl = $('teamLessonsClear'); if (cl) cl.onclick = async () => { if (!confirm('Xoá toàn bộ trí nhớ đội của thư mục này?')) return; await api('POST', '/api/roles/lessons', { path: w.path, action: 'clear' }).catch(() => {}); b.hidden = true; };
   };
   const tv = $('teamSave'); if (tv) tv.onclick = () => saveRoles({ team: { verify: $('teamVerify').value.trim(), rounds: Number($('teamRounds').value) } });
+  const om = $('ocModel'); if (om) om.onchange = () => saveRoles({ opencode: { model: om.value } });
   const cs = $('ccModel'); if (cs) cs.onchange = () => saveRoles({ claude: { model: cs.value } });
   const ct = $('ccTest'); if (ct) ct.onclick = async () => { ct.disabled = true; $('ccRes').textContent = 'Đang hỏi thử Claude Code…'; const r = await api('POST', '/api/roles/claude/test', {}).catch((e) => ({ ok: false, error: e.message })); $('ccRes').textContent = r.ok ? `Dùng được (model ${r.model}). Chọn "Claude Code" ở vai Điều phối để dùng gói Claude của anh.` : r.error; ct.disabled = false; };
   const cr = $('coolReset'); if (cr) cr.onclick = async () => renderRoles(await api('POST', '/api/roles/cool/reset', {}).catch((e) => (alert(e.message), st)));
