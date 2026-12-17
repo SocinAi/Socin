@@ -9,7 +9,7 @@ const json = () => {}; const body = async () => ({});
 (async () => {
   // OpenCode giả: chờ một chút (để thấy trạng thái "đang chạy"), ghi file trong worktree; có STOP thì chạy lâu để thử dừng
   const BIN = path.join(T, 'bin'); fs.mkdirSync(BIN);
-  fs.writeFileSync(path.join(BIN, 'opencode'), `#!/bin/sh\ncase "$*" in *chạy-lâu*) sleep 30;; esac\nsleep 1\necho "exports.mul = (a, b) => a * b;" >> math.js\necho "ngoai" > ngoai.txt\necho "OpenCode đã thêm mul"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(BIN, 'opencode'), `#!/bin/sh\necho "$*" > "${path.join(T, 'oc-args')}"\ncase "$*" in *chạy-lâu*) sleep 30;; esac\nsleep 1\necho "exports.mul = (a, b) => a * b;" >> math.js\necho "ngoai" > ngoai.txt\necho "OpenCode đã thêm mul"\n`, { mode: 0o755 });
   const fakeAi = { socinPing: async () => false, socinLinked: () => false, listModels: async () => ['qwen3-coder:30b'], llmStatus: async () => ({ ready: true, config: { model: 'qwen3-coder:30b' } }), llmChat: async () => ({ ok: true, content: [{ type: 'text', text: 'KẾT LUẬN: ĐẠT' }] }) };
   const ai = require('./socinai')({ WS, cfg: { port: 1 }, json, body, ROOT: __dirname });
   const code = require('./socincode')({ WS, json, body });
@@ -53,6 +53,7 @@ const json = () => {}; const body = async () => ({});
   ok(!r.isError && /xong/.test(t) && /OpenCode đã thêm mul/.test(t) && /✓ node mtest\.js/.test(t), 'chờ xong: báo cáo của thợ + verify xanh');
   ok(wid && /ngoai\.txt/.test(t) && /worker_apply/.test(t) && !/list_workers|apply_worker/.test(t), 'file ngoài phạm vi bị trả lại, chỉ bước tiếp (diff → gộp)');
   ok(fs.readFileSync(path.join(REPO, 'math.js'), 'utf8').indexOf('mul') < 0, 'thư mục dự án chưa đổi trước khi gộp');
+  ok(/(^| )--auto /.test(fs.readFileSync(path.join(T, 'oc-args'), 'utf8')), 'OpenCode trong worktree riêng chạy kèm --auto (không dừng chờ bấm duyệt)');
   r = await rpc('tools/call', { name: 'worker_diff', arguments: { path: REPO } });
   ok(r.content[0].text.includes(wid) && /ready/.test(r.content[0].text), 'worker_diff không id: liệt kê thợ chờ gộp');
   r = await rpc('tools/call', { name: 'worker_diff', arguments: { path: REPO, id: wid } });
