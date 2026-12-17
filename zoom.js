@@ -9,7 +9,7 @@ module.exports = function init({ WS, cfg, json, body }) {
   const DIR = path.join(WS, 'zoom'); fs.mkdirSync(DIR, { recursive: true });
   const SETF = path.join(DIR, 'settings.json'); const LOGF = path.join(DIR, 'worker.log');
   const SRC = path.join(DIR, 'social'); // bản sao thưa (sparse) chỉ thư mục zoom-worker
-  const REPO = process.env.SHUB_ZOOM_REPO || 'https://github.com/samuelmastercheef/social';
+  const REPO = process.env.SHUB_ZOOM_REPO || 'https://github.com/SocinAi/social';
   const BRANCH = process.env.SHUB_ZOOM_BRANCH || 'main';
   const bad = (m, s = 400) => { const e = new Error(m); e.status = s; throw e; };
   const rj = (p, d) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
