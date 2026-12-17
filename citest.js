@@ -135,6 +135,9 @@ jobs:
         run: gh release create v9 && echo SHOULD_NOT_RUN_GH_RELEASE
       - name: Thử
         run: echo "ghcfg=$GH_CONFIG_DIR"
+      - run: echo cargo build -q --release RAN_UNNAMED_RELEASE_BUILD
+      - run: echo node deploy/preview/worker-test.mjs RAN_UNNAMED_DEPLOY_TEST
+      - run: wrangler deploy && echo WRANGLER_RAN_$((40+2))
   win:
     runs-on: windows-latest
     steps:
@@ -228,7 +231,7 @@ const waitRun = async (id, ms = 30000) => { let j; for (let i = 0; i < ms / 150;
 
 api.listen(0, async () => {
   fs.writeFileSync(path.join(T, 'c.json'), JSON.stringify({ port: P, workspace: WS }));
-  const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, SHUB_CONFIG: path.join(T, 'c.json'), SHUB_NO_TIMER: '1', SHUB_NO_SGAME_BOOT: '1', SHUB_GH_API: 'http://127.0.0.1:' + api.address().port, SHUB_CI_GIT_BASE: 'file://' + GIT, SHUB_CI_PLATFORM: 'darwin', PATH: FAKEBIN + ':' + process.env.PATH, SHUB_CI_NO_GH_CLI: '1', GITHUB_TOKEN: TOKEN }, stdio: ['ignore', 'ignore', 'inherit'] });
+  const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, SHUB_CONFIG: path.join(T, 'c.json'), SHUB_NO_TIMER: '1', SHUB_NO_SGAME_BOOT: '1', SHUB_GH_API: 'http://127.0.0.1:' + api.address().port, SHUB_CI_GIT_BASE: 'file://' + GIT, SHUB_CI_PLATFORM: 'darwin', SHUB_CI_PRIORITY: '20', PATH: FAKEBIN + ':' + process.env.PATH, SHUB_CI_NO_GH_CLI: '1', GITHUB_TOKEN: TOKEN }, stdio: ['ignore', 'ignore', 'inherit'] });
   await sleep(1000);
   try {
     ok((await req('/api/apps')).j.apps.some((a) => a.id === 'ci' && a.type === 'internal'), 'Socin CI có trong danh sách công cụ');
@@ -258,7 +261,8 @@ api.listen(0, async () => {
     ok(!log.includes(SECRET) && /postgres:\/\/u:\*\*\*@/.test(log) && !log.includes(TOKEN) && /app=socin tok=\[\]/.test(log), 'secrets được thay vào lệnh nhưng che *** trong nhật ký, env cấp workflow có hiệu lực, token GitHub không lọt vào lệnh');
     ok(j.run.jobs.find((x) => x.name === 'Kiểm tra trên Mac').steps.some((s) => s.state === 'skipped' && /Linux/.test(s.note)), 'bỏ qua lệnh apt-get trên Mac');
     ok(!/SHOULD_NOT_RUN_SELFHOSTED_LINUX/.test(log) && /runner tự host/.test(log), 'job [self-hosted, linux] không chạy trên Mac');
-    ok(!/SHOULD_NOT_RUN_RELEASE_STEP|SHOULD_NOT_RUN_GH_RELEASE/.test(log) && /ghcfg=.*gh-empty/.test(log) && j.run.jobs.find((x) => x.name === 'ship').steps.filter((x) => /phát hành/.test(x.note)).length === 2, 'mặc định chặn bước phát hành (tên hoặc lệnh gh release), gh CLI không dùng đăng nhập có sẵn');
+    ok(!/SHOULD_NOT_RUN_RELEASE_STEP|SHOULD_NOT_RUN_GH_RELEASE|WRANGLER_RAN_42/.test(log) && /ghcfg=.*gh-empty/.test(log) && j.run.jobs.find((x) => x.name === 'ship').steps.filter((x) => /phát hành/.test(x.note)).length === 3, 'mặc định chặn bước phát hành (tên ghi rõ, lệnh gh release, wrangler deploy), gh CLI không dùng đăng nhập có sẵn');
+    ok(/RAN_UNNAMED_RELEASE_BUILD/.test(log) && /RAN_UNNAMED_DEPLOY_TEST/.test(log), 'bước không có name: chạy bình thường dù lệnh có chữ --release hay deploy/ (cargo build --release, node deploy/…-test.mjs)');
     let ss = statuses.filter((x) => x.sha === sha1);
     ok(ss.length === 2 && ss[0].state === 'pending' && ss[1].state === 'success' && ss.every((x) => x.context === 'Socin CI'), 'báo GitHub: pending rồi success, tên "Socin CI"');
 
@@ -307,6 +311,7 @@ api.listen(0, async () => {
     const fl = j.run.jobs.find((y) => y.name === 'fl');
     ok(fl.state === 'failure' && /chưa cài Flutter/.test(fl.steps[0].note) && !/SHOULD_NOT_RUN_FLUTTER/.test(j.log), 'máy thiếu công cụ của setup-* → báo rõ, không chạy tiếp như đã xong');
     x = (await req('/api/ci/run', { full: 'lucid/gamma' })).j; j = await waitRun(x.id);
+    ok(/macOS đang hạ ưu tiên Socin Studio/.test(j.log) && /ProcessType/.test(j.log), 'máy Mac hạ ưu tiên Socin Studio (launchd) → log cảnh báo cách sửa');
     ok(j.run.state === 'success' && /socin-ci-file gamma/.test(j.log) && /buoc-hai/.test(j.log) && j.run.source === '.socin-ci.yml', 'đọc lệnh từ .socin-ci.yml');
 
     // lệnh riêng nhập trong Socin Studio + biến vars

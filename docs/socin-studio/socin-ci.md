@@ -45,11 +45,13 @@ Theo thứ tự, gặp cái nào trước thì dùng:
    - Action khác (cache, upload-artifact, docker…) bỏ qua, ghi rõ trong nhật ký.
    - Job `runs-on: windows-*` bỏ qua trên Mac. Lệnh `apt-get` bỏ qua trên Mac (cài sẵn bằng Homebrew).
    - Job cho runner tự host khác máy (vd `runs-on: [self-hosted, linux]` khi máy là Mac) bỏ qua. Job `ubuntu-*` vẫn chạy thử trên Mac.
-   - **Bước phát hành/triển khai mặc định không chạy**: tên bước có release/publish/deploy/phát hành/đăng lên…, hoặc lệnh `gh release`, `npm publish`, `docker push`, `git push`, `scp`, `fastlane`… Lệnh của repo cũng không dùng được đăng nhập GitHub có sẵn trên máy (gh CLI, git credential). Muốn cho chạy: ⚙ repo → **Cho chạy bước phát hành**.
+   - **Bước phát hành/triển khai mặc định không chạy**: tên bước ghi rõ (`name:`) có release/publish/deploy/phát hành/đăng lên…, hoặc lệnh `gh release`, `npm publish`, `docker push`, `git push`, `scp`, `fastlane`… Bước không có `name:` chỉ xét lệnh, nên `cargo build --release` hay `node deploy/…-test.mjs` vẫn chạy. Lệnh của repo cũng không dùng được đăng nhập GitHub có sẵn trên máy (gh CLI, git credential). Muốn cho chạy: ⚙ repo → **Cho chạy bước phát hành**.
    - Job có `services:` (Postgres…) thì cài sẵn dịch vụ đó trên máy.
 4. **Tự nhận**: `package.json` có script typecheck/lint/build/test, `pytest`, `go test`.
 
 Mã mỗi repo giữ ở `~/TestHubWorkspace/ci/repos/<chủ>__<repo>` (kéo lại đúng commit mỗi lượt). Khoá git còn sót khi git bị ngắt giữa chừng (`shallow.lock`, `index.lock`…) được tự xoá trước khi kéo mã. Hai lượt của cùng repo không chạy cùng lúc, kể cả khi lỡ mở hai Socin Studio dùng chung thư mục làm việc: lượt sau báo rõ "Một Socin Studio khác đang chạy repo này". Lỗi kéo mã được báo đúng nguyên nhân: khoá git, mạng, token thiếu quyền hay ổ đầy.
+
+Trên Mac, nếu Socin Studio chạy nền bằng launchd (`~/Library/LaunchAgents/org.socin.studio.plist`) thì plist cần `<key>ProcessType</key><string>Interactive</string>`. Thiếu khoá này macOS hạ ưu tiên Socin Studio và mọi lệnh CI nó chạy, nên test đo tốc độ hay khung hình (vd Playwright "60 fps") lỗi trên máy này dù máy GitHub vẫn đạt. Khi đó nhật ký mỗi lượt có dòng cảnh báo. Thêm khoá rồi nạp lại: `launchctl bootout gui/$(id -u)/org.socin.studio; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.socin.studio.plist`. Test: `node citest.js`.
 
 Biến `vars.X` và khoá `secrets.X` nhập ở nút ⚙ của repo. Khoá lưu trong `~/TestHubWorkspace/ci/secrets.json` (mode 600), không bao giờ hiện lại và được che `***` trong nhật ký. Token GitHub **không** đưa vào lệnh chạy.
 
