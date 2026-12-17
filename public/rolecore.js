@@ -84,7 +84,7 @@
     const jp = x.jcode && typeof x.jcode.provider === 'string' && /^[\w-]{2,40}$/.test(x.jcode.provider) ? x.jcode.provider : 'auto';
     const jm = x.jcode && typeof x.jcode.model === 'string' && /^[\w.:\/-]{0,80}$/.test(x.jcode.model) ? x.jcode.model : '';
     const cm = x.claude && typeof x.claude.model === 'string' && /^(|[a-z][\w.\[\]-]{1,60})$/.test(x.claude.model) ? x.claude.model : '';
-    const om = x.opencode && typeof x.opencode.model === 'string' && /^(|[\w.-]{2,40}\/[\w.:-]{2,80})$/.test(x.opencode.model) ? x.opencode.model : '';
+    const om = x.opencode && typeof x.opencode.model === 'string' && /^(|\w[\w.-]{1,39}\/\w[\w.:-]{1,79})$/.test(x.opencode.model) ? x.opencode.model : '';
     const dv = {}; for (const r of ROLE_IDS) { const v = x.device && x.device[r]; dv[r] = typeof v === 'string' && MODEL_RE.test(v) ? v : ''; }
     const tm = x.team && typeof x.team === 'object' ? x.team : {};
     const team = { design: !!tm.design, verify: cleanVerify(tm.verify), rounds: num(tm.rounds, 0, 5, DEFAULTS.team.rounds), steps: num(tm.steps, 5, 120, DEFAULTS.team.steps),
