@@ -358,11 +358,11 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
       }
       let r = await runCli(bin, args, cwd, session, timeoutSec);
       // model miễn phí của OpenCode lỗi (hết lượt, hết đợt miễn phí, mất mạng): nghỉ model đó một lúc, chạy lại bằng Ollama trên máy
-      if (oc && oc.cloud && !r.killed && r.code !== 0) {
+      if (oc && oc.cloud && !r.killed && r.code !== 0 && box) {
         const err = (r.err || r.out).trim().split('\n').slice(-3).join(' ');
         cool = R.noteFail(cool, 'opencode-cloud', { error: err, status: /FreeTierError|403/.test(err) ? 403 : /429|rate.?limit/i.test(err) ? 429 : 500 });
         const fb = R.opencodeModel(c, h, (await ai.llmStatus().catch(() => null) || { config: {} }).config.model, true);
-        if (fb.model) {
+        if (fb.model && fb.model !== oc.model) {
           logSwitch({ role: 'worker', from: 'opencode', to: 'opencode', why: `${oc.model} lỗi, chạy lại bằng ${fb.model}` });
           if (box) { spawnSync('git', ['checkout', '--', '.'], { cwd, stdio: 'ignore' }); spawnSync('git', ['clean', '-fdq'], { cwd, stdio: 'ignore' }); }
           extra = `${oc.model} lỗi (${err.slice(0, 200)}), đã chạy lại bằng ${fb.model}.\n`;
