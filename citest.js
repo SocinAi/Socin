@@ -228,7 +228,7 @@ const waitRun = async (id, ms = 30000) => { let j; for (let i = 0; i < ms / 150;
 
 api.listen(0, async () => {
   fs.writeFileSync(path.join(T, 'c.json'), JSON.stringify({ port: P, workspace: WS }));
-  const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, SHUB_CONFIG: path.join(T, 'c.json'), SHUB_NO_TIMER: '1', SHUB_NO_SGAME_BOOT: '1', SHUB_GH_API: 'http://127.0.0.1:' + api.address().port, SHUB_CI_GIT_BASE: 'file://' + GIT, SHUB_CI_PLATFORM: 'darwin', PATH: FAKEBIN + ':' + process.env.PATH, SHUB_CI_NO_GH_CLI: '1', GITHUB_TOKEN: TOKEN }, stdio: ['ignore', 'ignore', 'inherit'] });
+  const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, SHUB_CONFIG: path.join(T, 'c.json'), SHUB_NO_TIMER: '1', SHUB_NO_SGAME_BOOT: '1', SHUB_GH_API: 'http://127.0.0.1:' + api.address().port, SHUB_CI_GIT_BASE: 'file://' + GIT, SHUB_CI_PLATFORM: 'darwin', SHUB_CI_PRIORITY: '20', PATH: FAKEBIN + ':' + process.env.PATH, SHUB_CI_NO_GH_CLI: '1', GITHUB_TOKEN: TOKEN }, stdio: ['ignore', 'ignore', 'inherit'] });
   await sleep(1000);
   try {
     ok((await req('/api/apps')).j.apps.some((a) => a.id === 'ci' && a.type === 'internal'), 'Socin CI có trong danh sách công cụ');
@@ -307,6 +307,7 @@ api.listen(0, async () => {
     const fl = j.run.jobs.find((y) => y.name === 'fl');
     ok(fl.state === 'failure' && /chưa cài Flutter/.test(fl.steps[0].note) && !/SHOULD_NOT_RUN_FLUTTER/.test(j.log), 'máy thiếu công cụ của setup-* → báo rõ, không chạy tiếp như đã xong');
     x = (await req('/api/ci/run', { full: 'lucid/gamma' })).j; j = await waitRun(x.id);
+    ok(/macOS đang hạ ưu tiên Socin Studio/.test(j.log) && /ProcessType/.test(j.log), 'máy Mac hạ ưu tiên Socin Studio (launchd) → log cảnh báo cách sửa');
     ok(j.run.state === 'success' && /socin-ci-file gamma/.test(j.log) && /buoc-hai/.test(j.log) && j.run.source === '.socin-ci.yml', 'đọc lệnh từ .socin-ci.yml');
 
     // lệnh riêng nhập trong Socin Studio + biến vars

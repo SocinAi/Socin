@@ -30,6 +30,15 @@ module.exports = function init({ WS, cfg, json, body }) {
   const FULL = /^[\w-]{1,39}\/[\w.-]{1,100}$/;
   const PLATFORM = process.env.SHUB_CI_PLATFORM || process.platform;
   const RUNNER_OS = PLATFORM === 'darwin' ? 'macOS' : PLATFORM === 'win32' ? 'Windows' : 'Linux';
+  // macOS: Socin Studio chạy bằng launchd mà plist thiếu ProcessType=Interactive thì nó và mọi lệnh con bị hạ ưu tiên (mức 20 thay vì 31).
+  // Khi đó test đo khung hình, thời gian (Playwright 60 fps…) lỗi trên máy này dù máy GitHub vẫn đạt. Ghi rõ trong log để biết đường sửa.
+  let prioCache = { at: 0, v: 0 };
+  const lowPriority = () => {
+    if (process.env.SHUB_CI_PRIORITY) return Number(process.env.SHUB_CI_PRIORITY) < 31;
+    if (process.platform !== 'darwin') return false;
+    if (Date.now() - prioCache.at > 600000) { const r = spawnSync('ps', ['-o', 'pri=', '-p', String(process.pid)], { encoding: 'utf8', timeout: 5000 }); prioCache = { at: Date.now(), v: Number(String(r.stdout || '').trim()) || 0 }; }
+    return prioCache.v > 0 && prioCache.v < 31;
+  };
 
   // ---------- Cài đặt, khoá, trạng thái ----------
   const DEF = { enabled: false, intervalSec: 60, concurrency: 1, allBranches: false, buildPRs: true, forkPRs: false, timeoutMinutes: 30, context: CONTEXT, review: true, reviewAi: true, reviewComment: false, reviewContext: REVIEW_CONTEXT, repos: {} };
@@ -447,6 +456,7 @@ module.exports = function init({ WS, cfg, json, body }) {
     const log = (t) => { try { fs.appendFileSync(logFile, mask(String(t))); } catch {} };
     r.state = 'running'; r.started = Date.now(); r.description = 'Đang kéo mã'; saveRun(r);
     log(`[Socin CI] ${r.full} ${r.kind === 'pr' ? `PR #${r.pr}` : `nhánh ${r.ref}`} @ ${r.sha.slice(0, 7)} trên ${os.hostname()} (${RUNNER_OS})\n`);
+    if (lowPriority()) log('[Socin CI] Cảnh báo: macOS đang hạ ưu tiên Socin Studio (chạy nền qua launchd), test đo tốc độ hay khung hình có thể lỗi dù máy GitHub đạt. Thêm <key>ProcessType</key><string>Interactive</string> vào ~/Library/LaunchAgents/org.socin.studio.plist rồi nạp lại.\n');
     const deadline = Date.now() + Math.max(1, Math.min(360, Number(s.timeoutMinutes) || 30)) * 60000;
     let dir;
     try { dir = await checkout(r, log); slot.dir = dir; } catch (e) { r.state = 'error'; r.description = e.message; log('\n[Socin CI] ' + e.message + '\n'); await postStatus(r, 'error', e.message); return; }

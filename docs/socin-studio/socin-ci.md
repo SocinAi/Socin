@@ -51,6 +51,8 @@ Theo thứ tự, gặp cái nào trước thì dùng:
 
 Mã mỗi repo giữ ở `~/TestHubWorkspace/ci/repos/<chủ>__<repo>` (kéo lại đúng commit mỗi lượt). Khoá git còn sót khi git bị ngắt giữa chừng (`shallow.lock`, `index.lock`…) được tự xoá trước khi kéo mã. Hai lượt của cùng repo không chạy cùng lúc, kể cả khi lỡ mở hai Socin Studio dùng chung thư mục làm việc: lượt sau báo rõ "Một Socin Studio khác đang chạy repo này". Lỗi kéo mã được báo đúng nguyên nhân: khoá git, mạng, token thiếu quyền hay ổ đầy.
 
+Trên Mac, nếu Socin Studio chạy nền bằng launchd (`~/Library/LaunchAgents/org.socin.studio.plist`) thì plist cần `<key>ProcessType</key><string>Interactive</string>`. Thiếu khoá này macOS hạ ưu tiên Socin Studio và mọi lệnh CI nó chạy, nên test đo tốc độ hay khung hình (vd Playwright "60 fps") lỗi trên máy này dù máy GitHub vẫn đạt. Khi đó nhật ký mỗi lượt có dòng cảnh báo. Thêm khoá rồi nạp lại: `launchctl bootout gui/$(id -u)/org.socin.studio; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.socin.studio.plist`. Test: `node citest.js`.
+
 Biến `vars.X` và khoá `secrets.X` nhập ở nút ⚙ của repo. Khoá lưu trong `~/TestHubWorkspace/ci/secrets.json` (mode 600), không bao giờ hiện lại và được che `***` trong nhật ký. Token GitHub **không** đưa vào lệnh chạy.
 
 Ví dụ repo `social`: workflow `ci.yml` có job `check` (máy GitHub, `if: vars.CI_RUNNER == 'github'`) và `check-mac` (`if: vars.CI_RUNNER != 'github'`). Socin CI không có `CI_RUNNER` nên tự chọn `check-mac`, đúng như runner tự host trước đây.
