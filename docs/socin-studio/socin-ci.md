@@ -45,7 +45,7 @@ Theo thứ tự, gặp cái nào trước thì dùng:
    - Action khác (cache, upload-artifact, docker…) bỏ qua, ghi rõ trong nhật ký.
    - Job `runs-on: windows-*` bỏ qua trên Mac. Lệnh `apt-get` bỏ qua trên Mac (cài sẵn bằng Homebrew).
    - Job cho runner tự host khác máy (vd `runs-on: [self-hosted, linux]` khi máy là Mac) bỏ qua. Job `ubuntu-*` vẫn chạy thử trên Mac.
-   - **Bước phát hành/triển khai mặc định không chạy**: tên bước có release/publish/deploy/phát hành/đăng lên…, hoặc lệnh `gh release`, `npm publish`, `docker push`, `git push`, `scp`, `fastlane`… Lệnh của repo cũng không dùng được đăng nhập GitHub có sẵn trên máy (gh CLI, git credential). Muốn cho chạy: ⚙ repo → **Cho chạy bước phát hành**.
+   - **Bước phát hành/triển khai mặc định không chạy**: tên bước ghi rõ (`name:`) có release/publish/deploy/phát hành/đăng lên…, hoặc lệnh `gh release`, `npm publish`, `docker push`, `git push`, `scp`, `fastlane`… Bước không có `name:` chỉ xét lệnh, nên `cargo build --release` hay `node deploy/…-test.mjs` vẫn chạy. Lệnh của repo cũng không dùng được đăng nhập GitHub có sẵn trên máy (gh CLI, git credential). Muốn cho chạy: ⚙ repo → **Cho chạy bước phát hành**.
    - Job có `services:` (Postgres…) thì cài sẵn dịch vụ đó trên máy.
 4. **Tự nhận**: `package.json` có script typecheck/lint/build/test, `pytest`, `go test`.
 

@@ -349,6 +349,7 @@ module.exports = function init({ WS, cfg, json, body }) {
   const SKIP_ACTIONS = /^(actions\/(cache|upload-artifact|download-artifact|github-script|labeler|stale|configure-pages|upload-pages-artifact|deploy-pages)|docker\/|softprops\/|peaceiris\/|codecov\/|github\/codeql-action)/i;
   const SETUP_ACTIONS = /^(actions\/setup-(node|python|go|java|dotnet)|pnpm\/action-setup|oven-sh\/setup-bun|subosito\/flutter-action|dtolnay\/rust-toolchain|actions-rs\/toolchain|ruby\/setup-ruby|denoland\/setup-deno|astral-sh\/setup-uv)/i;
   // bước phát hành/triển khai: mặc định không chạy (CI chỉ kiểm tra), bật riêng từng repo bằng "Cho chạy bước phát hành"
+  // PUBLISH_NAME chỉ xét tên ghi rõ (name:). Bước không tên lấy dòng lệnh làm tên, chữ --release, deploy/ trong lệnh build hay test không phải phát hành.
   const PUBLISH_NAME = /(release|publish|deploy|phát hành|triển khai|đăng lên|upload|tải lên|push image|đẩy lên)/i;
   const PUBLISH_RUN = /(\bgh\s+release\b|\bnpm\s+publish\b|\byarn\s+(npm\s+)?publish\b|\bpnpm\s+publish\b|\bdocker\s+push\b|\bgit\s+push\b|\btwine\s+upload\b|\bcargo\s+publish\b|\bfastlane\b|\baltool\b|\bnotarytool\s+submit\b|\bvercel\b.*--prod|\bnetlify\s+deploy\b|\bwrangler\s+(deploy|publish)\b|\bfirebase\s+deploy\b|\bflyctl\s+deploy\b|\bgsutil\s+(cp|rsync)\b|\baws\s+s3\s+(cp|sync)\b|\brsync\b.*@|\bscp\b|\bssh\s+\S+@|uploads\.github\.com|\/releases\b)/i;
   const LINUX_ONLY = /(^|[;&|\s(])(sudo\s+)?(apt-get|apt|yum|dnf|apk)\s+(update|install|upgrade|add)\b/;
@@ -558,7 +559,7 @@ module.exports = function init({ WS, cfg, json, body }) {
           cwd = wd ? path.resolve(dir, evalStr(wd, sctx)) : dir;
         } catch (e) { log(`[Socin CI] ${sname}: biểu thức lỗi (${e.message})\n`); stepDone('failure', 'biểu thức lỗi: ' + e.message); jobStatus = 'failure'; failedAt = failedAt || sname; continue; }
         if (!cwd.startsWith(dir)) { stepDone('failure', 'working-directory ra ngoài repo'); jobStatus = 'failure'; failedAt = failedAt || sname; continue; }
-        if (!rs.allowPublish && (PUBLISH_RUN.test(script) || PUBLISH_NAME.test(sname))) { log(`[Socin CI] ▸ ${sname}: bỏ qua (bước phát hành/triển khai, Socin CI chỉ kiểm tra; bật "Cho chạy bước phát hành" ở ⚙ repo nếu muốn)\n`); stepDone('skipped', 'bước phát hành, chưa cho phép'); continue; }
+        if (!rs.allowPublish && (PUBLISH_RUN.test(script) || (st.name && PUBLISH_NAME.test(sname)))) { log(`[Socin CI] ▸ ${sname}: bỏ qua (bước phát hành/triển khai, Socin CI chỉ kiểm tra; bật "Cho chạy bước phát hành" ở ⚙ repo nếu muốn)\n`); stepDone('skipped', 'bước phát hành, chưa cho phép'); continue; }
         if (RUNNER_OS !== 'Linux' && LINUX_ONLY.test(script)) { log(`[Socin CI] ▸ ${sname}: bỏ qua (lệnh cài gói của Linux, trên ${RUNNER_OS} hãy cài sẵn bằng tay)\n`); stepDone('skipped', 'lệnh cài gói của Linux'); continue; }
         let argv; const sf = path.join(tmp, `step${r.jobs.length}_${si}`);
         if (!shell) { fs.writeFileSync(sf + '.sh', script); argv = ['bash', '-e', sf + '.sh']; }
