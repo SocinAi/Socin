@@ -140,7 +140,7 @@ Mở thanh trái → **Máy trạm** (`/station.html`). Máy này thành máy tr
 Cần **Node 18+** và **git**.
 
 ```bash
-git clone https://github.com/samuelmastercheef/Socin.git
+git clone https://github.com/SocinAi/Socin.git
 cd Socin
 cp config.example.json config.json   # tuỳ chọn, xem phần Cấu hình
 npm start
