@@ -387,7 +387,9 @@ const threadHandle = require('./socinthreads')({ WS, json, body, ai: aiHandle, p
 // Nhập dự án từ AI khác (Claude, ChatGPT, Gemini, dán tay)
 const importHandle = require('./socinimport')({ json, ai: aiHandle, proj: projHandle, threads: threadHandle });
 // Lễ tân: model trên máy (đang nạp sẵn) đọc tin đầu vào, phân tích, phân loại rồi chọn AI nhận việc
-const intakeHandle = require('./socinintake')({ WS, json, body, ai: aiHandle });
+// Tiếng Việt: sổ từ Socin gửi kèm lời dặn mọi vai, chuẩn hoá câu không dấu/viết tắt, tìm loại việc theo nghĩa (bge-m3)
+const viHandle = require('./socinvi')({ WS, json, body, ai: aiHandle });
+const intakeHandle = require('./socinintake')({ WS, json, body, ai: aiHandle, vi: viHandle });
 const stationHandle = require('./station')({ WS, cfg, json, body, ai: aiHandle, code: codeHandle, proj: projHandle });
 // Máy trạm (chat từ app.socin.org/station): qua lễ tân rồi vai Điều phối (Claude trước), không đi thẳng model trên máy
 stationHandle.setRouting({ roles: rolesHandle, intake: intakeHandle });
@@ -427,6 +429,7 @@ const server = http.createServer(async (req, res) => {
     if (await rolesHandle(req, res, u)) return;
     if (await memoryHandle(req, res, u)) return;
     if (await intakeHandle(req, res, u)) return;
+    if (await viHandle(req, res, u)) return;
     if (await stationHandle(req, res, u)) return;
     if (await browserHandle(req, res, u)) return;
     if (await desktopHandle(req, res, u)) return;

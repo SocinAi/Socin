@@ -35,7 +35,7 @@
   const ROUTE_OPTS = ['auto', 'device', 'socin'];
   const DEFAULTS = { on: true, model: '', localEasy: true, autoThread: true, routes: {} };
   const MODEL_RE = /^[\w.:\/-]{2,80}$/;
-  const LIMITS = { text: 4000, summary: 200, steps: 5, step: 120, log: 200, parts: 3, part: 600 };
+  const LIMITS = { text: 4000, summary: 200, steps: 5, step: 120, log: 200, parts: 3, part: 600, clean: 800, restore: 600 };
 
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
@@ -49,12 +49,16 @@
   }
 
   /** Lời nhắc hệ thống cho model lễ tân: chỉ trả JSON, không trả lời câu hỏi. */
-  function systemPrompt(agents) {
+  /** o.restore: câu gõ không dấu / viết tắt → nhờ model viết lại có dấu ở trường "clean" (public/vicore.js kiểm lại). */
+  function systemPrompt(agents, o = {}) {
     const ag = (Array.isArray(agents) ? agents : []).slice(0, 20).map((a) => `- ${a.name}: ${String(a.role || '').slice(0, 80)}`).join('\n');
     return [
       'Bạn là LỄ TÂN của Socin Studio. Bạn KHÔNG trả lời người dùng. Bạn chỉ đọc tin nhắn, phân tích và phân loại để chuyển cho AI phù hợp.',
       'Trả về DUY NHẤT một object JSON, không giải thích, theo mẫu:',
-      '{"cat":"<loại>","difficulty":1|2|3,"private":true|false,"web":true|false,"summary":"<ý chính, 1 câu tiếng Việt>","steps":["<bước>",...],"parts":["<việc độc lập>",...],"agent":"<tên agent hoặc rỗng>"}',
+      '{"cat":"<loại>","difficulty":1|2|3,"private":true|false,"web":true|false,"summary":"<ý chính, 1 câu tiếng Việt>","steps":["<bước>",...],"parts":["<việc độc lập>",...],"agent":"<tên agent hoặc rỗng>"' + (o.restore ? ',"clean":"<câu chuẩn hoá>"' : '') + '}',
+      'Người dùng hay gõ tắt, gõ không dấu, dùng từ lóng: đọc theo nghĩa tiếng Việt (ko/k = không, dc = được, mk = mình, j = gì, ib = nhắn riêng, nick = tài khoản Zalo/WhatsApp).',
+      ...(o.glossary ? ['Từ riêng của Socin trong tin:\n' + String(o.glossary).slice(0, 1500)] : []),
+      ...(o.restore && o.rule ? [o.rule] : []),
       'Loại (cat):',
       ...CAT_IDS.map((k) => `- ${k}: ${CATS[k].desc}`),
       'difficulty: 1 = trả lời ngay được, không cần lệnh hay dữ liệu ngoài; 2 = cần vài bước hoặc gọi công cụ; 3 = nhiều bước, nhiều file, cần lập kế hoạch.',
@@ -115,7 +119,8 @@
     const names = new Set((Array.isArray(agents) ? agents : []).map((g) => g.name));
     const agent = typeof j.agent === 'string' && names.has(j.agent.trim()) ? j.agent.trim() : '';
     const parts = (Array.isArray(j.parts) ? j.parts : []).filter((x) => typeof x === 'string' && x.trim().length >= 8).slice(0, LIMITS.parts).map((x) => x.trim().slice(0, LIMITS.part));
-    return { cat, difficulty, private: j.private === true, web: j.web === true, summary: String(j.summary || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS.summary), steps, parts: parts.length >= 2 ? parts : [], agent };
+    const clean = typeof j.clean === 'string' ? j.clean.replace(/\s+/g, ' ').trim().slice(0, LIMITS.clean) : '';
+    return { cat, difficulty, private: j.private === true, web: j.web === true, summary: String(j.summary || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS.summary), steps, parts: parts.length >= 2 ? parts : [], agent, ...(clean ? { clean } : {}) };
   }
 
   /** Gộp phiếu của model với luật an toàn: luật thấy dữ liệu riêng tư thì luôn giữ cờ private. */

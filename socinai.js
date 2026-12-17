@@ -339,6 +339,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   async function llmChat(messages, tools, context, profile, onDelta, signal, model, opts = {}) {
     const c = llmCfg(); if (model) c.model = AI.cleanLlmConfig({ model }).model; // model riêng cho một việc / một vai (S Creator, Thư ký, Thợ)
     const url = c.url; const lim = AI.llmLimits(c, ramGb());
+    context = withVi(context, messages);
     try {
       await startOllama();
       const brief = opts.system ? '' : await knowledgeBrief();
@@ -382,12 +383,32 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   }
 
   /** Thêm dòng ngày giờ vào đầu ngữ cảnh khi model có lệnh web_search (để model tự nhận ra lúc cần tìm thông tin mới). */
+  // Tiếng Việt (socinvi.js): mục sổ từ Socin có trong tin cuối của người dùng được gửi kèm lời dặn mọi vai.
+  let viHook = null;
+  const lastUserText = (messages) => {
+    for (let i = (Array.isArray(messages) ? messages.length : 0) - 1; i >= 0; i--) {
+      const m = messages[i]; if (!m || m.role !== 'user') continue;
+      const t = typeof m.content === 'string' ? m.content : Array.isArray(m.content) ? m.content.filter((b) => b && b.type === 'text').map((b) => b.text).join('\n') : '';
+      if (t.trim()) return t.slice(0, 4000);
+    }
+    return '';
+  };
+  /** max: giới hạn độ dài cả đoạn (cắt bớt ngữ cảnh cũ, giữ nguyên sổ từ). */
+  function withVi(ctx, messages, max) {
+    if (!viHook) return max ? String(ctx || '').slice(0, max) : ctx; let n = '';
+    try { n = String(viHook(lastUserText(messages)) || '').slice(0, 3000); } catch {}
+    const c = String(ctx || '');
+    if (!n || c.includes(n)) return max ? c.slice(0, max) : ctx;
+    const room = max ? Math.max(0, max - n.length - 2) : Infinity;
+    const base = c.slice(0, room);
+    return base ? base + '\n\n' + n : n;
+  }
   const withToday = (ctx, tools) => (Array.isArray(tools) && tools.some((t) => t && t.name === 'web_search') ? WebSearch.todayLine() + (ctx ? '\n\n' + ctx : '') : ctx);
   /** Một lượt AI Socin (máy chủ chọn Claude/GPT/Gemini theo admin). fallback=true: nên chuyển sang model trên máy.
    *  onDelta: xin máy chủ trả kiểu stream (SSE) và báo từng đoạn chữ; máy chủ Socin cũ trả JSON thì vẫn chạy như trước. */
   async function socinAgent(b, onDelta, signal) {
     if (!socinLink()) return { status: 409, error: 'Chưa đăng nhập Socin', fallback: true };
-    const payload = { messages: AI.trimHistory(b.messages || []), tools: AI.pickTools(b.tools || [], b.messages || []), context: withToday(String(b.context || ''), b.tools), ...(b.profile === 'code' ? { profile: 'code' } : {}) };
+    const payload = { messages: AI.trimHistory(b.messages || []), tools: AI.pickTools(b.tools || [], b.messages || []), context: withToday(withVi(String(b.context || ''), b.messages), b.tools), ...(b.profile === 'code' ? { profile: 'code' } : {}) };
     const timeout = b.profile === 'code' ? 200000 : 150000;
     const done = (status, d) => {
       if (status === 200 && d && Array.isArray(d.content)) return { ok: true, content: d.content, provider: d.provider, model: d.model, usage: d.usage, ...(d.switched ? { switched: String(d.switched).slice(0, 200) } : {}) };
@@ -586,7 +607,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
     let why = '';
     if (p !== 'local' && socinLink()) {
       try {
-        const x = await socin('POST', '/api/integration/creator/ai/agent', { messages: AI.trimHistory(messages), tools: AI.pickTools(tools, messages), context: profile === 'code' ? CodeCore.socinContext(String(context)) : withToday(String(context).slice(0, AI.LIMITS.contextChars), tools) }, 150000);
+        const x = await socin('POST', '/api/integration/creator/ai/agent', { messages: AI.trimHistory(messages), tools: AI.pickTools(tools, messages), context: profile === 'code' ? CodeCore.socinContext(withVi(String(context), messages)) : withToday(withVi(String(context), messages, AI.LIMITS.contextChars), tools) }, 150000);
         if (x.status === 200 && x.data && Array.isArray(x.data.content)) return { ok: true, content: x.data.content, engine: 'socin' };
         why = 'AI Socin: ' + ((x.data && (x.data.message || x.data.error)) || 'HTTP ' + x.status);
         if (!(x.data && x.data.fallback) && x.status !== 404 && x.status !== 501 && x.status !== 429 && x.status < 500) return { ok: false, error: why }; // hết hạn mức/quá tải: về model trên máy
@@ -708,7 +729,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   handler.localBudget = () => ProjCore.budgetForCtx(machine().numCtx);
   /** Chế độ Trên máy, hoặc chưa đăng nhập Socin → ngân sách model trên máy; còn lại AI Socin. */
   handler.budget = () => (llmCfg().mode === 'local' || !socinLink() ? handler.localBudget() : 'large');
-  handler.callTool = callTool; handler.allTools = allTools; handler.toolDefs = () => TOOLS.slice(); handler.setGate = (g) => { gate = g; }; handler.policies = policies; handler.ask = ask; handler.socinAgent = socinAgent; handler.socinPing = socinPing; handler.socinLinked = () => !!socinLink(); handler.ollamaUrl = ollamaUrl; handler.llmMode = () => llmCfg().mode; handler.machine = machine; handler.llmChat = llmChat; handler.listModels = listModels; handler.llmStatus = llmStatus; handler.register = register; handler.projects = projects; handler.rpc = rpc; handler.mcp = mcp;
+  handler.callTool = callTool; handler.allTools = allTools; handler.toolDefs = () => TOOLS.slice(); handler.setGate = (g) => { gate = g; }; handler.policies = policies; handler.ask = ask; handler.socinAgent = socinAgent; handler.setVi = (f) => { viHook = typeof f === 'function' ? f : null; }; handler.withVi = withVi; handler.socinPing = socinPing; handler.socinLinked = () => !!socinLink(); handler.ollamaUrl = ollamaUrl; handler.llmMode = () => llmCfg().mode; handler.machine = machine; handler.llmChat = llmChat; handler.listModels = listModels; handler.llmStatus = llmStatus; handler.register = register; handler.projects = projects; handler.rpc = rpc; handler.mcp = mcp;
   return handler;
 };
 module.exports.PLUGINS_OFFLINE = PLUGINS_OFFLINE;

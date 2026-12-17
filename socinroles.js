@@ -120,6 +120,8 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
   }
   async function callEngine(engine, { messages, tools, context, profile, role }) {
     if (engine === 'socin') { const r = await ai.socinAgent({ messages, tools, context: profile === 'code' ? String(context || '').slice(0, 22000) : CodeCore.socinContext(String(context || '')), profile }); if (r.offline) markOffline(); return r; }
+    // Gemini / Claude Code gọi thẳng (không qua socinai): tự gắn sổ từ tiếng Việt; AI Socin và model trên máy đã gắn ở socinai.js.
+    if ((engine === 'claude' || engine === 'gemini') && typeof ai.withVi === 'function') context = ai.withVi(context, messages);
     if (engine === 'claude') { const r = await callClaudeCode(messages, tools, context, profile); if (r.offline) markOffline(); return r; }
     if (engine === 'gemini') { const r = await callGemini(messages, tools, context, profile); if (r.offline) markOffline(); return r; }
     if (engine === 'device') { const m = role && config().device[role]; return ai.llmChat(messages, tools, context, profile === 'code' || profile === 'browser' ? profile : '', undefined, undefined, m || undefined); }

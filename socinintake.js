@@ -10,8 +10,9 @@ const fs = require('fs');
 const path = require('path');
 const I = require('./public/intakecore.js');
 const R = require('./public/rolecore.js');
+const V = require('./public/vicore.js');
 
-module.exports = function socinIntake({ WS, json, body, ai, fetchImpl }) {
+module.exports = function socinIntake({ WS, json, body, ai, fetchImpl, vi }) {
   const DIR = path.join(WS, 'socin-studio'); fs.mkdirSync(DIR, { recursive: true });
   const F = { cfg: path.join(DIR, 'intake.json'), log: path.join(DIR, 'intake-log.json'), roles: path.join(DIR, 'roles.json'), llm: path.join(DIR, 'llm.json') };
   const rj = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -34,12 +35,14 @@ module.exports = function socinIntake({ WS, json, body, ai, fetchImpl }) {
   async function chosen() { return I.pickModel(config(), await loaded(), prefer()); }
 
   /** Hỏi model lễ tân. Dùng đúng num_ctx như các lượt khác để Ollama không nạp lại model. */
-  async function askModel(model, text, agents) {
+  // vi (socinvi.js): sổ từ, chuẩn hoá câu, tìm loại theo nghĩa. Không có thì lễ tân chạy như cũ.
+  const viCfg = () => (vi && typeof vi.config === 'function' ? vi.config() : { on: false });
+  async function askModel(model, text, agents, o = {}) {
     const numCtx = ai && typeof ai.machine === 'function' ? ai.machine().numCtx : undefined;
     const r = await doFetch(url() + '/api/chat', {
       method: 'POST', signal: AbortSignal.timeout(45000),
       body: JSON.stringify({ model, stream: false, think: false, format: 'json', keep_alive: '30m', options: { temperature: 0, num_predict: 400, ...(numCtx ? { num_ctx: numCtx } : {}) },
-        messages: [{ role: 'system', content: I.systemPrompt(agents) }, { role: 'user', content: String(text).slice(0, I.LIMITS.text) }] }),
+        messages: [{ role: 'system', content: I.systemPrompt(agents, o) }, { role: 'user', content: String(text).slice(0, I.LIMITS.text) }] }),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Ollama trả ' + r.status);
@@ -51,20 +54,31 @@ module.exports = function socinIntake({ WS, json, body, ai, fetchImpl }) {
     const t0 = Date.now(); const cfg = config();
     const ags = (Array.isArray(agents) ? agents : []).filter((a) => a && typeof a.name === 'string').slice(0, 30).map((a) => ({ id: String(a.id || '').slice(0, 60), name: a.name.slice(0, 60), role: String(a.role || '').slice(0, 200) }));
     const q = String(text || '').slice(0, I.LIMITS.text);
-    const rules = I.ruleClassify(q, ags);
+    const vc = viCfg();
+    // Luật từ khoá đọc câu đã sửa viết tắt (ko → không, dc → được...) để khỏi trượt vì teencode.
+    const rules = I.ruleClassify(vc.on ? V.fixTeencode(q).text : q, ags);
+    if (vc.on && rules.summary) rules.summary = q.replace(/\s+/g, ' ').trim().slice(0, I.LIMITS.summary);
+    const restore = !!(vc.on && vc.restore && q.length <= I.LIMITS.restore && V.needsRestore(q));
     let fromModel = null, model = '', error = '';
     if (cfg.on && q && !I.quickOnly(q)) {
       const pick = await chosen(); model = pick.model;
       if (model && (deviceReady || pick.why === 'đang nạp sẵn' || pick.why === 'bạn chọn')) {
-        try { fromModel = I.parseTicket(await askModel(model, q, ags), ags); if (!fromModel) error = 'Model trả sai mẫu, dùng luật'; } catch (e) { error = e.message; }
+        const gl = vc.on && vi ? vi.note(q) : '';
+        try { fromModel = I.parseTicket(await askModel(model, q, ags, { restore, rule: V.RESTORE_RULE, glossary: gl.replace(/^Sổ từ Socin[^\n]*\n/, '') }), ags); if (!fromModel) error = 'Model trả sai mẫu, dùng luật'; } catch (e) { error = e.message; }
       }
     }
-    const ticket = I.merge(fromModel, rules);
+    let ticket = I.merge(fromModel, rules);
+    // Chưa có model chat (hoặc model lỗi): tìm loại gần nhất theo nghĩa bằng model nhúng (bge-m3) với câu mẫu.
+    let semantic = null;
+    if (!fromModel && cfg.on && vc.on && vi && q && !I.quickOnly(q)) { semantic = await vi.semantic(V.fixTeencode(q).text); ticket = V.applySemantic(ticket, semantic, I.CATS); }
+    // Câu đã chuẩn hoá: bản model thêm dấu (nếu khớp câu gốc), không thì bản sửa teencode theo luật.
+    const clean = vc.on ? V.pickClean(q, fromModel && fromModel.clean) : { text: q, by: 'none', changed: false };
+    const cleanNote = clean.changed && (clean.by === 'model' || V.noAccent(q) || V.fixTeencode(q).fixes.length >= 2) ? V.noteFor(q, [], clean) : '';
     const r = I.route(ticket, { linked, deviceReady, mode, online, hasImages, agents: ags, threads: threads !== false }, cfg);
     const ms = Date.now() - t0;
     const log = rj(F.log, []); log.push(I.logEntry(q, ticket, r, { ms, ...(ticket.by === 'model' ? { model } : {}) }));
     try { wj(F.log, log.slice(-I.LIMITS.log)); } catch {}
-    return { ok: true, on: cfg.on, ticket, route: r, note: I.noteFor(ticket, r), badge: I.badge(ticket, r), model: ticket.by === 'model' ? model : '', ms, ...(error ? { error } : {}) };
+    return { ok: true, on: cfg.on, ticket, route: r, note: [I.noteFor(ticket, r), cleanNote].filter(Boolean).join('\n'), badge: I.badge(ticket, r), model: ticket.by === 'model' ? model : '', ms, ...(clean.changed ? { clean } : {}), ...(semantic ? { semantic } : {}), ...(error ? { error } : {}) };
   }
 
   if (ai && typeof ai.register === 'function') ai.register([
@@ -74,7 +88,7 @@ module.exports = function socinIntake({ WS, json, body, ai, fetchImpl }) {
       async run(a) {
         const x = await classify({ text: a.text, linked: !!(ai.socinLinked && ai.socinLinked()), deviceReady: true });
         const t = x.ticket;
-        return { text: `${x.badge}\nLý do: ${x.route.reason}${t.summary ? '\nÝ chính: ' + t.summary : ''}${t.steps.length ? '\nBước: ' + t.steps.join(' → ') : ''}\n(phân loại bằng ${t.by === 'model' ? 'model ' + x.model : 'luật từ khoá'}, ${x.ms} ms)` };
+        return { text: `${x.badge}\nLý do: ${x.route.reason}${t.summary ? '\nÝ chính: ' + t.summary : ''}${t.steps.length ? '\nBước: ' + t.steps.join(' → ') : ''}\n${x.clean ? '\nCâu đã chuẩn hoá: ' + x.clean.text : ''}\n(phân loại bằng ${t.by === 'model' ? 'model ' + x.model : t.by === 'semantic' ? 'tìm theo nghĩa' : 'luật từ khoá'}, ${x.ms} ms)` };
       } },
   ]);
 
