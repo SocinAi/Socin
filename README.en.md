@@ -36,7 +36,7 @@ Socin Studio is a Node server that runs on your computer at `http://127.0.0.1:47
 You need **Node 18+** and **git**.
 
 ```bash
-git clone https://github.com/samuelmastercheef/Socin.git
+git clone https://github.com/SocinAi/Socin.git
 cd Socin
 npm start
 ```

@@ -4,7 +4,7 @@
   "description": "Socin Studio: trợ lý Socin AI chạy trên máy bạn, gọi nhanh các ứng dụng Socin bằng trò chuyện, kết nối nhiều AI qua MCP.",
   "license": "AGPL-3.0-only",
   "homepage": "https://socin.org",
-  "repository": { "type": "git", "url": "https://github.com/samuelmastercheef/Socin.git" },
+  "repository": { "type": "git", "url": "https://github.com/SocinAi/Socin.git" },
   "main": "server.js",
   "engines": { "node": ">=18" },
   "scripts": {
