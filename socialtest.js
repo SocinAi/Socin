@@ -7,7 +7,7 @@ const T = fs.mkdtempSync(path.join(os.tmpdir(), 'social-'));
 const WS = path.join(T, 'ws'); fs.mkdirSync(WS, { recursive: true });
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); if (c) console.log('ok  ', m); };
 const json = () => {}; const body = async () => ({});
-const TOKEN = 'spcr_chat_key_0123456789abcdef';
+const TOKEN = 'spcr_' + require('crypto').randomBytes(16).toString('hex'); // khoá giả, sinh mỗi lần chạy test
 const ACC = 'bbbbbbbb-1111-2222-3333-444444444444';
 const ACCYT = 'cccccccc-1111-2222-3333-444444444444'; // kênh YouTube "Kênh Thử"   // nick facebook "Page Thử"
 const ACC2 = 'bbbbbbbb-2222-3333-4444-555555555555';  // nick tiktok "Nick Thử"
