@@ -29,7 +29,7 @@ fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({ name: 'x', sc
 git('add -A'); git('commit -qm v1'); git('push -q origin HEAD:main');
 const ws = path.join(tmp, 'ws'); fs.mkdirSync(ws);
 fs.writeFileSync(path.join(__dirname, 'config.json'), JSON.stringify({ port: PORT_4798, workspace: ws }));
-const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, SHUB_NO_TIMER: '1', PATH: bin + ':' + process.env.PATH, SHUB_SSH_BIN: path.join(bin, 'ssh') }, stdio: 'inherit' });
+const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, SHUB_CONFIG: path.join(__dirname, 'config.json'), SHUB_NO_TIMER: '1', PATH: bin + ':' + process.env.PATH, SHUB_SSH_BIN: path.join(bin, 'ssh') }, stdio: 'inherit' });
 const P = (p, b) => fetch('http://127.0.0.1:' + PORT_4798 + '/api/vps/' + p, { method: 'POST', body: JSON.stringify(b) }).then((r) => r.json());
 const runJob = async (route, b) => { const { id, error } = await P(route, b); if (error) throw new Error(error); for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 500)); const t = await (await fetch('http://127.0.0.1:' + PORT_4798 + '/api/vps/stream?id=' + id)).text(); if (t.includes('"t":"done"')) return t.split('\n').filter((l) => l.startsWith('data:')).map((l) => JSON.parse(l.slice(5))).map((e) => e.s || '#' + e.code).join(''); } throw new Error('timeout'); };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };

@@ -1,0 +1,32 @@
+{
+  "id": "social",
+  "name": "Mạng xã hội",
+  "icon": "💬",
+  "version": "1.0.0",
+  "category": "content",
+  "description": "Đọc hộp thư, bình luận, chat live, số liệu và lịch đăng trên Socin; tạo bài nháp để người dùng duyệt; gửi trả lời thật (luôn hỏi, Facebook chỉ nháp).",
+  "tools": [
+    "mxh_accounts",
+    "mxh_inbox",
+    "mxh_messages",
+    "mxh_comments",
+    "mxh_live_chat",
+    "mxh_stats",
+    "mxh_posts",
+    "mxh_draft_post",
+    "mxh_draft_reply",
+    "mxh_reply",
+    "mxh_live_send"
+  ],
+  "skills": [],
+  "run": {
+    "lazy": false
+  },
+  "needs": [
+    "Đăng nhập Socin",
+    "Khoá Socin có phạm vi Đọc mạng xã hội / Tạo nháp / Gửi tin"
+  ],
+  "permissions": [
+    "network"
+  ]
+}

@@ -431,7 +431,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   // toolset: all = mọi lệnh như trước; lean = lệnh lõi + plugin đang dùng (plugin khác qua socin_find/socin_run); compact = chỉ lệnh gốc (ít token nhất)
   const TOOLSETS = ['all', 'lean', 'compact'];
   const mcpCfg = () => { const c = rj(F.mcp, {}); return { enabled: c.enabled === true, token: typeof c.token === 'string' && c.token.length >= 24 ? c.token : '', mode: ['read', 'edit', 'full'].includes(c.mode) ? c.mode : 'edit', toolset: TOOLSETS.includes(c.toolset) ? c.toolset : 'all' }; };
-  const ROOT_TOOLS = new Set(['socin_find', 'socin_run', 'hub_status', 'knowledge_search']);
+  const ROOT_TOOLS = new Set(['socin_find', 'socin_run', 'hub_status', 'knowledge_search', 'mxh_accounts', 'mxh_inbox']);
   const inToolset = (d, set) => set === 'all' || (set === 'compact' ? ROOT_TOOLS.has(d.name) : !d.lazy);
   const saveMcp = (c) => wj(F.mcp, c, 0o600);
   const ensureToken = () => { const c = mcpCfg(); if (!c.token) { c.token = crypto.randomBytes(24).toString('base64url'); saveMcp(c); } return c; };
@@ -708,7 +708,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   handler.localBudget = () => ProjCore.budgetForCtx(machine().numCtx);
   /** Chế độ Trên máy, hoặc chưa đăng nhập Socin → ngân sách model trên máy; còn lại AI Socin. */
   handler.budget = () => (llmCfg().mode === 'local' || !socinLink() ? handler.localBudget() : 'large');
-  handler.callTool = callTool; handler.allTools = allTools; handler.toolDefs = () => TOOLS.slice(); handler.setGate = (g) => { gate = g; }; handler.policies = policies; handler.ask = ask; handler.socinAgent = socinAgent; handler.socinPing = socinPing; handler.socinLinked = () => !!socinLink(); handler.ollamaUrl = ollamaUrl; handler.llmMode = () => llmCfg().mode; handler.machine = machine; handler.llmChat = llmChat; handler.listModels = listModels; handler.llmStatus = llmStatus; handler.register = register; handler.projects = projects; handler.rpc = rpc; handler.mcp = mcp;
+  handler.callTool = callTool; handler.allTools = allTools; handler.toolDefs = () => TOOLS.slice(); handler.setGate = (g) => { gate = g; }; handler.socinOk = socinOk; handler.policies = policies; handler.ask = ask; handler.socinAgent = socinAgent; handler.socinPing = socinPing; handler.socinLinked = () => !!socinLink(); handler.ollamaUrl = ollamaUrl; handler.llmMode = () => llmCfg().mode; handler.machine = machine; handler.llmChat = llmChat; handler.listModels = listModels; handler.llmStatus = llmStatus; handler.register = register; handler.projects = projects; handler.rpc = rpc; handler.mcp = mcp;
   return handler;
 };
 module.exports.PLUGINS_OFFLINE = PLUGINS_OFFLINE;
