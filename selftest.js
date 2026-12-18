@@ -12,7 +12,8 @@ fs.writeFileSync(path.join(repo, 'leak.js'), 'const k = "AKIAABCDEFGHIJKLMNOP";\
 execSync('git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init', { cwd: repo });
 const ws = path.join(tmp, 'ws');
 fs.writeFileSync(path.join(__dirname, 'config.json'), JSON.stringify({ port: PORT_4799, workspace: ws }));
-const srv = spawn('node', ['server.js'], { cwd: __dirname, stdio: 'inherit' });
+// Chỉ định rõ config: Studio chạy CI có thể truyền SHUB_CONFIG của chính nó xuống, server sẽ bỏ qua config.json của test.
+const srv = spawn('node', ['server.js'], { cwd: __dirname, stdio: 'inherit', env: { ...process.env, SHUB_CONFIG: path.join(__dirname, 'config.json') } });
 (async () => {
   await new Promise((r) => setTimeout(r, 800));
   const { id } = await (await fetch('http://127.0.0.1:' + PORT_4799 + '/api/run', { method: 'POST', body: JSON.stringify({ name: 'demo', url: repo }) })).json();
