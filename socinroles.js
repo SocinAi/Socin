@@ -122,7 +122,7 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
     if (engine === 'socin') { const r = await ai.socinAgent({ messages, tools, context: profile === 'code' ? String(context || '').slice(0, 22000) : CodeCore.socinContext(String(context || '')), profile }); if (r.offline) markOffline(); return r; }
     if (engine === 'claude') { const r = await callClaudeCode(messages, tools, context, profile); if (r.offline) markOffline(); return r; }
     if (engine === 'gemini') { const r = await callGemini(messages, tools, context, profile); if (r.offline) markOffline(); return r; }
-    if (engine === 'device') { const m = role && config().device[role]; return ai.llmChat(messages, tools, context, profile === 'code' || profile === 'browser' ? profile : '', undefined, undefined, m || undefined); }
+    if (engine === 'device') { const m = role && config().device[role]; return ai.llmChat(messages, tools, context, profile === 'code' || profile === 'browser' ? profile : '', undefined, undefined, m || undefined, { source: ({ lead: 'Điều phối', clerk: 'Thư ký', worker: 'Thợ' })[role] || '' }); }
     return { ok: false, error: `${(R.ENGINES[engine] || {}).label || engine} chỉ nhận việc trọn gói (lệnh delegate_task), không trò chuyện từng bước.` };
   }
 
@@ -427,7 +427,7 @@ module.exports = function socinRoles({ WS, json, body, ai, fetchImpl, bins }) {
           if (Date.now() > deadline) return { ok: false, text: `Thợ trên máy quá ${timeoutSec} giây (${step} bước, ${edits} lần sửa).`, tokensIn, tokensOut };
           step++;
           tokensIn += R.historyTokens(messages);
-          const r = await ai.llmChat(messages, tools, '', 'code', undefined, ac.signal, model || undefined, { system: R.WORKER_SYSTEM, timeoutMs: Math.max(30000, deadline - Date.now()) });
+          const r = await ai.llmChat(messages, tools, '', 'code', undefined, ac.signal, model || undefined, { source: 'Thợ (sửa file)', system: R.WORKER_SYSTEM, timeoutMs: Math.max(30000, deadline - Date.now()) });
           if (!r.ok) return { ok: false, text: `Model trên máy lỗi ở bước ${step}: ${r.error}`, tokensIn, tokensOut };
           const content = r.content || []; tokensOut += R.historyTokens([{ content }]);
           messages.push({ role: 'assistant', content });
