@@ -1,4 +1,4 @@
-// Socin Studio: thanh trái dùng chung (Trò chuyện, Code, Trình duyệt, Máy trạm, AI tại máy).
+// Socin Studio: thanh trái dùng chung (Trò chuyện, Code, Trình duyệt, Máy trạm, AI tại máy, Cài đặt).
 // Bốn mục chính luôn hiện (Trò chuyện, Dự án, Socin Code, Thư viện); các công cụ ít dùng gom vào nhóm "Công cụ" (nhớ mở/đóng). Thanh trái thu gọn được.
 // Trang chat dùng data-view (chat.js gắn sự kiện), trang khác dùng liên kết /#view.
 (() => {
@@ -24,6 +24,7 @@ const ICON = {
   monitor: svg('<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'),
   apps: svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>'),
   plugins: svg('<path d="M4 19V5M9 19V5M14 19l-2-14M17 5l3 14"/>'),
+  settings: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   more: svg('<path d="m9 6 6 6-6 6"/>'),
   side: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>'),
 };
@@ -46,6 +47,8 @@ const TOOLS = [
   ['monitor', 'AI tại máy', null, '/monitor.html', 'monitor'],
   ['apps', 'Ứng dụng', null, '/apps.html', null],
 ];
+// Cài đặt luôn hiện dưới nhóm Công cụ (trang riêng /settings.html: tài khoản, MCP, model, quyền lệnh, trí nhớ, tìm web)
+const SETTINGS = ['settings', 'Cài đặt', null, '/settings.html', 'settings'];
 const item = ([id, label, view, href, pg]) => {
   const on = pg === page && !(onChat && id !== 'chat' && view) ? ' class="on"' : '';
   const attr = onChat && view ? `data-view="${view}"` : `href="${href}"`;
@@ -53,7 +56,7 @@ const item = ([id, label, view, href, pg]) => {
 };
 const toolsOpen = store.get('studio.tools', false) || TOOLS.some((t) => t[4] === page);
 nav.innerHTML = MAIN.map(item).join('') +
-  `<details class="navmore"${toolsOpen ? ' open' : ''}><summary><span class="i">${ICON.more}</span><span class="lb">Công cụ</span></summary>${TOOLS.map(item).join('')}</details>`;
+  `<details class="navmore"${toolsOpen ? ' open' : ''}><summary><span class="i">${ICON.more}</span><span class="lb">Công cụ</span></summary>${TOOLS.map(item).join('')}</details>` + item(SETTINGS);
 const det = nav.querySelector('.navmore');
 det.addEventListener('toggle', () => store.set('studio.tools', det.open));
 // trong chat: mục đang mở nằm trong "Công cụ" thì mở nhóm cho thấy

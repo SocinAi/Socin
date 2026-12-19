@@ -6,6 +6,7 @@ const T = fs.mkdtempSync(path.join(os.tmpdir(), 'uiauth-'));
 try {
   ok(U.protectedPath('/api/ai/gateway', 'GET') && U.protectedPath('/api/ai/gateway/codex', 'POST') && U.protectedPath('/api/ai/gateway', 'POST'), 'cổng MCP: xem và đổi đều cần mã');
   ok(U.protectedPath('/api/ai/mcp/servers', 'POST') && U.protectedPath('/api/ai/mcp/toggle', 'POST') && U.protectedPath('/api/ai/mcp/remove', 'POST') && !U.protectedPath('/api/ai/mcp/servers', 'GET'), 'máy chủ MCP: thêm/bật tắt/gỡ cần mã, xem danh sách thì không');
+  ok(U.protectedPath('/api/ai/logout', 'POST') && !U.protectedPath('/api/ai/account', 'GET'), 'đăng xuất Socin cần mã, xem tài khoản thì không');
   ok(!U.protectedPath('/api/ai/gatewayx', 'GET') && !U.protectedPath('/mcp', 'POST') && !U.protectedPath('/api/env', 'GET'), 'đường khác không đổi');
   const dir = path.join(T, 'ws', 'socin-studio');
   const k = U.loadKey(dir); const f = U.keyFile(dir);

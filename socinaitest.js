@@ -93,7 +93,7 @@ socin.listen(0, () => fakeMcp.listen(0, async () => {
   const SOCIN = 'http://127.0.0.1:' + socin.address().port; const MCPURL = `http://127.0.0.1:${fakeMcp.address().port}/mcp`;
   const cfgFile = path.join(T, 'config.json');
   fs.writeFileSync(cfgFile, JSON.stringify({ port: P, workspace: WS }));
-  srv = spawn(process.execPath, ['server.js'], { cwd: __dirname, env: { ...process.env, SHUB_CONFIG: cfgFile, SDRAW_USERDATA: path.join(T, 'no-sdraw'), SHUB_GEMINI_HOME: path.join(T, 'gh'), CODEX_HOME: path.join(T, 'codex') }, stdio: ['ignore', 'pipe', 'inherit'] });
+  srv = spawn(process.execPath, ['server.js'], { cwd: __dirname, env: { ...process.env, SHUB_CONFIG: cfgFile, SDRAW_USERDATA: path.join(T, 'no-sdraw'), SHUB_GEMINI_HOME: path.join(T, 'gh'), CODEX_HOME: path.join(T, 'codex'), SHUB_CLAUDE_HOME: path.join(T, 'cc'), SHUB_CLAUDE_BIN: path.join(T, 'khong-co-claude') }, stdio: ['ignore', 'pipe', 'inherit'] });
   for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 200)); if ((await req('/api/env').catch(() => ({}))).s === 200) break; }
   // mã giao diện (uiauth.js): server tạo ở <workspace>/socin-studio/ui-key, giao diện gửi qua cookie
   const UIK = fs.readFileSync(path.join(WS, 'socin-studio', 'ui-key'), 'utf8').trim();
@@ -203,6 +203,33 @@ socin.listen(0, () => fakeMcp.listen(0, async () => {
     const line = await bridge.forwardLine(JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/list' }), () => bridge.target(WS));
     ok(JSON.parse(line).result.tools.length > 5, 'cầu nối stdio cho Claude Desktop chuyển tiếp được');
     ok(JSON.parse(await bridge.forwardLine('{"jsonrpc":"2.0","id":1,"method":"ping"}', () => null)).error.message.includes('Socin Studio chưa chạy'), 'cầu nối báo rõ khi Socin Studio chưa chạy');
+    // Cài đặt → MCP: AI đang nối (phiên), gỡ khỏi client, đăng xuất
+    const ini2 = await req('/mcp', { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-code', version: '2.1.0' } } }, H);
+    const sid = ini2.h['mcp-session-id'];
+    ok(sid && sid.length >= 12, 'initialize cấp mã phiên Mcp-Session-Id');
+    await req('/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'hub_status', arguments: {} } }, { ...H, 'mcp-session-id': sid });
+    const gw3 = (await req('/api/ai/gateway', undefined, UH)).j; const ss = gw3.sessions.find((x) => x.id === sid);
+    ok(ss && ss.name === 'claude-code' && ss.version === '2.1.0' && ss.via === 'http' && ss.calls === 1 && gw3.log[0].client === 'claude-code', 'cổng MCP nhớ AI đang nối: tên, bản, số lần gọi, nhật ký ghi tên client');
+    await bridge.forwardLine(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'Claude Desktop' } } }), () => bridge.target(WS));
+    await bridge.forwardLine(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'hub_status', arguments: {} } }), () => bridge.target(WS));
+    const sst = (await req('/api/ai/gateway', undefined, UH)).j.sessions.find((x) => x.id === bridge.session.id);
+    ok(sst && sst.via === "stdio" && sst.name === "Claude Desktop" && sst.calls === 1, 'cầu nối stdio gửi lại mã phiên: thấy Claude Desktop nối qua stdio');
+    ok((await req('/api/ai/gateway', undefined, {})).s === 401, 'xem phiên đang nối cần mã giao diện');
+    ok((await req('/api/ai/gateway/sessions', { id: sid }, UH)).j.sessions.every((x) => x.id !== sid), 'xoá một phiên khỏi danh sách');
+    const del = await new Promise((r) => { const q = http.request({ host: '127.0.0.1', port: P, path: '/mcp', method: 'DELETE', headers: { ...H, 'mcp-session-id': bridge.session.id } }, (x) => { x.resume(); r(x.statusCode); }); q.end(); });
+    ok(del === 204 && !(await req('/api/ai/gateway', undefined, UH)).j.sessions.some((x) => x.id === bridge.session.id), 'client gửi DELETE kết thúc phiên');
+    const rg = (await req('/api/ai/gateway/remove', { client: 'gemini' }, UH)).j; const gj2 = JSON.parse(fs.readFileSync(path.join(T, 'gh', '.gemini', 'settings.json'), 'utf8'));
+    ok(rg.removed && !gj2.mcpServers.socin && gj2.mcpServers.khac && gj2.theme === 'Dracula', 'gỡ Socin khỏi Gemini CLI, giữ cấu hình khác');
+    const rc = (await req('/api/ai/gateway/remove', { client: 'codex' }, UH)).j; const ct2 = fs.readFileSync(path.join(T, 'codex', 'config.toml'), 'utf8');
+    ok(rc.removed && !/mcp_servers\.socin/.test(ct2) && /\[mcp_servers\.khac\]/.test(ct2) && /^model = "gpt-5"/.test(ct2), 'gỡ Socin khỏi Codex, giữ bảng khác');
+    const gw4 = (await req('/api/ai/gateway', undefined, UH)).j;
+    ok(!gw4.gemini.added && !gw4.codex.added && (await req('/api/ai/gateway/remove', { client: 'gemini' }, UH)).j.removed === false, 'sau khi gỡ: báo chưa nối, gỡ lần hai không lỗi');
+    fs.mkdirSync(path.join(T, 'cc'), { recursive: true }); fs.writeFileSync(path.join(T, 'cc', '.claude.json'), JSON.stringify({ numStartups: 3, mcpServers: { socin: { command: 'x' }, khac: { command: 'y' } } }));
+    ok((await req('/api/ai/gateway', undefined, UH)).j.claudeCodeAdded === true, 'thấy Claude Code đã nối (đọc ~/.claude.json)');
+    const rcc = (await req('/api/ai/gateway/remove', { client: 'claude-code' }, UH)).j; const cj = JSON.parse(fs.readFileSync(path.join(T, 'cc', '.claude.json'), 'utf8'));
+    ok(rcc.removed && !cj.mcpServers.socin && cj.mcpServers.khac && cj.numStartups === 3, 'gỡ Socin khỏi Claude Code (không có lệnh claude thì sửa ~/.claude.json)');
+    ok((await req('/api/ai/gateway/remove', { client: 'x' }, UH)).s === 400, 'client lạ bị từ chối');
+    ok((await req('/api/ai/mcp/servers')).j.servers.some((x) => x.id === 'fake' && x.checkedAt > 0), 'máy chủ MCP có giờ kiểm tra gần nhất');
 
     // cuộc trò chuyện + dự án
     await req('/api/ai/projects', { projects: [{ id: 'p1', name: 'VPS khách', instructions: 'Kiểm tra trước', notes: [{ title: 'QT', text: 'B1' }] }] });
@@ -212,6 +239,8 @@ socin.listen(0, () => fakeMcp.listen(0, async () => {
     await req('/api/ai/chats/upsert', { chats: [{ id: 'k1', title: 'Một sửa', updatedAt: 9, messages: [] }], remove: ['k2'] });
     const kc = (await req('/api/ai/chats')).j.chats;
     ok(kc.length === 2 && kc[0].title === 'Một sửa' && !kc.some((c) => c.id === 'k2') && kc.some((c) => c.id === 'c1'), 'lưu riêng cuộc trò chuyện vừa đổi (thêm/sửa/xoá), giữ nguyên các cuộc khác');
+    ok((await req('/api/ai/logout', {})).s === 401, 'đăng xuất cần mã giao diện');
+    ok((await req('/api/ai/logout', {}, UH)).j.ok && (await req('/api/ai/account')).j.linked === false, 'đăng xuất: bỏ khoá Socin của máy');
     const llm = (await req('/api/ai/llm')).j;
     ok(llm.config.model === 'qwen3.5:4b' && llm.config.mode === 'auto' && llm.choices.length >= 3, 'trạng thái model trên máy, mặc định Qwen3.5 4B, Tự động');
     ok((await req('/api/ai/llm/config', { mode: 'local' })).j.config.mode === 'local', 'đổi chế độ Model');

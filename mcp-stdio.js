@@ -21,13 +21,17 @@ function target(ws = workspace()) {
 }
 const NOT_RUNNING = 'Socin Studio chưa chạy hoặc chưa bật Cổng MCP (Socin Studio → Plugin → Cổng MCP). Mở Socin Studio, bật lên rồi thử lại.';
 
+const session = { id: '' };
 async function forwardLine(line, getTarget = target, fetchImpl = fetch) {
   let msg; try { msg = JSON.parse(line); } catch { return JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON lỗi' } }); }
   const ids = (Array.isArray(msg) ? msg : [msg]).map((m) => m && m.id).filter((id) => id !== undefined);
   const errorAll = (message) => { if (!ids.length) return null; const errs = ids.map((id) => ({ jsonrpc: '2.0', id, error: { code: -32000, message } })); return JSON.stringify(Array.isArray(msg) ? errs : errs[0]); };
   const t = getTarget(); if (!t) return errorAll(NOT_RUNNING);
   try {
-    const res = await fetchImpl(t.url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${t.token}` }, body: line });
+    // gửi lại mã phiên mà Studio cấp lúc initialize, để màn Cài đặt → MCP biết client nào đang gọi
+    const res = await fetchImpl(t.url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${t.token}`, 'x-socin-bridge': 'stdio', ...(session.id ? { 'mcp-session-id': session.id } : {}) }, body: line });
+    const sid = res.headers && typeof res.headers.get === 'function' ? res.headers.get('mcp-session-id') : null;
+    if (sid) session.id = sid;
     if (res.status === 202) return null;
     if (res.status === 401) return errorAll('Mã khoá Socin Studio đã đổi. Khởi động lại client MCP.');
     const text = await res.text();
@@ -49,4 +53,4 @@ if (require.main === module) {
     }
   });
 }
-module.exports = { forwardLine, target };
+module.exports = { forwardLine, target, session };
