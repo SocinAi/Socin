@@ -11,6 +11,7 @@ const os = require('os');
 const AI = require('./public/aicore.js');
 const C = require('./public/codecore.js');
 const { socinBase } = require('./socinurl.js');
+const STT = require('./stt.js');
 
 const VERSION = '1.0.0';
 const RANK = { read: 0, edit: 1, full: 2 };
@@ -50,7 +51,7 @@ function compact(messages) {
   return list.map((m, i) => (m.role === 'user' && i !== last ? { ...m, content: m.content.map((b) => (b.type === 'image' ? { type: 'text', text: '[ảnh]' } : b)) } : m));
 }
 
-module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchImpl, autoStart = true, reconnectMs = 1000 }) {
+module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchImpl, sttImpl, autoStart = true, reconnectMs = 1000 }) {
   // Artifact (hình SVG, tài liệu, trang HTML...) tạo/sửa trong lúc chat từ máy khác: gửi bản mới nhất về khung chat của máy đó
   // (trang máy trạm không có khung bên). Tối đa 200 KB; lớn hơn thì chỉ báo tên để mở trên máy trạm.
   const ART_MAX = 200 * 1024;
@@ -73,7 +74,9 @@ module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchIm
     const c = rj(F.conf, {});
     return { baseUrl: typeof c.baseUrl === 'string' ? c.baseUrl : '', token: typeof c.token === 'string' && /^sts_[A-Za-z0-9_-]{30,80}$/.test(c.token) ? c.token : '', stationId: c.stationId || '', name: c.name || '', user: c.user || '',
       enabled: c.enabled !== false, maxMode: RANK[c.maxMode] !== undefined ? c.maxMode : 'edit', allowCode: c.allowCode !== false,
-      aiSource: c.aiSource === true, aiMax: Math.max(1, Math.min(4, Math.round(Number(c.aiMax) || 2))), aiModels: Array.isArray(c.aiModels) ? c.aiModels.filter((m) => typeof m === 'string' && AI_MODEL_RE.test(m)).slice(0, 30) : [] };
+      aiSource: c.aiSource === true, aiMax: Math.max(1, Math.min(4, Math.round(Number(c.aiMax) || 2))), aiModels: Array.isArray(c.aiModels) ? c.aiModels.filter((m) => typeof m === 'string' && AI_MODEL_RE.test(m)).slice(0, 30) : [],
+      sttOn: c.sttOn === true, sttModel: STT.MODEL_RE.test(c.sttModel || '') ? c.sttModel : STT.DEFAULT_MODEL,
+      sttEnModel: c.sttEnModel === '' ? '' : STT.MODEL_RE.test(c.sttEnModel || '') ? c.sttEnModel : STT.DEFAULT_EN_MODEL };
   };
   const saveConf = (patch) => wj(F.conf, { ...conf(), ...patch }, 0o600);
   const hostname = () => (os.hostname() || 'máy tính').replace(/\.local$/i, '').slice(0, 60);
@@ -271,7 +274,28 @@ module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchIm
     if (!have) return [];
     return c.aiModels.length ? have.filter((m) => c.aiModels.includes(m)) : have;
   }
-  async function aiSourceInfo(c) { return { on: c.aiSource, models: c.aiSource ? (await aiModelsNow(c)).slice(0, 30) : [], max: c.aiMax }; }
+  async function aiSourceInfo(c) { return { on: c.aiSource, models: c.aiSource ? (await aiModelsNow(c)).slice(0, 30) : [], max: c.aiMax, stt: sttInfo(c) }; }
+
+  // ---------- ghi giọng nói ra chữ (PhoWhisper) cho công cụ MCP transcribe_audio ----------
+  // Mặc định tắt. Bật thì giữ một tiến trình Python (stt/worker.py) luôn mở để mỗi câu chỉ mất 1–2 giây. Không lưu âm thanh hay chữ.
+  const sttRun = { served: 0, failed: 0, last: null };
+  const sttPython = () => { const v = path.join(DIR, 'stt', 'venv', 'bin', 'python'); return fs.existsSync(v) ? v : 'python3'; };
+  const stt = (sttImpl || STT.createStt)({ opts: () => { const c = conf(); return { model: c.sttModel, enModel: c.sttEnModel, python: sttPython() }; },
+    onState: (s) => { if (s === 'ready') note('Ghi giọng nói ra chữ đã sẵn sàng (' + conf().sttModel + ').', 'ok'); else if (s === 'error') note('Ghi giọng nói ra chữ: ' + stt.error(), 'error'); if (st.connected) hello(conf()).catch(() => {}); } });
+  function sttInfo(c) { return { on: c.sttOn, ready: c.sttOn && stt.state() === 'ready', model: c.sttModel, en_model: c.sttEnModel, languages: ['vi', 'en'] }; }
+  async function sttCmd(c, rid, cmd) {
+    const fail = (status, message) => postAiResult(c, rid, { ok: false, status, body: { error: { message } } });
+    if (!c.sttOn) return fail(403, 'Máy trạm chưa bật "Ghi giọng nói ra chữ"');
+    const t0 = Date.now();
+    try {
+      const r = await stt.transcribe(cmd.body);
+      sttRun.served++; sttRun.last = { at: Date.now(), ok: true, ms: r.ms, seconds: r.seconds };
+      await postAiResult(c, rid, { ok: true, status: 200, body: r });
+    } catch (e) {
+      sttRun.failed++; sttRun.last = { at: Date.now(), ok: false, ms: Date.now() - t0 };
+      await fail(Number.isInteger(e.code) ? e.code : 500, String(e.message || e).slice(0, 300));
+    }
+  }
   async function postAiResult(c, rid, r) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -284,6 +308,7 @@ module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchIm
   async function aiCmd(cmd) {
     const c = conf(); const rid = String(cmd.rid || ''); if (!/^[A-Za-z0-9_-]{4,64}$/.test(rid)) return;
     const fail = (status, message) => postAiResult(c, rid, { ok: false, status, body: { error: { message } } });
+    if (cmd.op === 'stt') return sttCmd(c, rid, cmd);
     if (!c.aiSource) return fail(403, 'Máy trạm chưa bật "Cho Socin dùng model trên máy này"');
     const op = cmd.op === 'embed' ? 'embed' : 'chat';
     const b = cmd.body && typeof cmd.body === 'object' && !Array.isArray(cmd.body) ? { ...cmd.body } : {};
@@ -384,7 +409,8 @@ module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchIm
   }
   const deviceInfo = (name) => ({ name: String(name || '').trim().slice(0, 60) || hostname(), hostname: hostname(), os: osName(), version: VERSION });
 
-  const pub = () => { const c = conf(); return { paired: !!c.token, enabled: c.enabled, connected: st.connected, since: st.since, lastError: st.lastError, name: c.name || hostname(), user: c.user, baseUrl: c.baseUrl, maxMode: c.maxMode, allowCode: c.allowCode, aiSource: c.aiSource, aiMax: c.aiMax, aiModels: c.aiModels, aiRun: { running: aiRun.n, served: aiRun.served, failed: aiRun.failed, last: aiRun.last }, canAccountPair: !!creatorLink(), hostname: hostname(),
+  const pub = () => { const c = conf(); return { paired: !!c.token, enabled: c.enabled, connected: st.connected, since: st.since, lastError: st.lastError, name: c.name || hostname(), user: c.user, baseUrl: c.baseUrl, maxMode: c.maxMode, allowCode: c.allowCode, aiSource: c.aiSource, aiMax: c.aiMax, aiModels: c.aiModels, aiRun: { running: aiRun.n, served: aiRun.served, failed: aiRun.failed, last: aiRun.last },
+    sttOn: c.sttOn, sttModel: c.sttModel, sttEnModel: c.sttEnModel, sttState: stt.state(), sttError: stt.error(), sttRun: { ...sttRun, running: stt.busy() }, canAccountPair: !!creatorLink(), hostname: hostname(),
     stationUrl: c.baseUrl ? c.baseUrl + '/station' : 'https://app.socin.org/station', log: st.log.slice(0, 30), running: [...busy.keys()].map((sid) => ({ sid, title: (sessions[sid] || {}).title || '' })),
     sessions: Object.entries(sessions).sort((a, b) => (b[1].updated || 0) - (a[1].updated || 0)).slice(0, 20).map(([sid, s]) => ({ sid, title: s.title, kind: s.kind, updated: s.updated, n: (s.messages || []).length })) }; };
 
@@ -412,8 +438,15 @@ module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchIm
         if (typeof b.aiSource === 'boolean') patch.aiSource = b.aiSource;
         if (b.aiMax !== undefined) { const n = Number(b.aiMax); if (!Number.isInteger(n) || n < 1 || n > 4) bad('Số lượt AI cùng lúc 1–4'); patch.aiMax = n; }
         if (Array.isArray(b.aiModels)) patch.aiModels = b.aiModels.filter((m) => typeof m === 'string' && AI_MODEL_RE.test(m)).slice(0, 30);
+        if (typeof b.sttOn === 'boolean') patch.sttOn = b.sttOn;
+        if (b.sttModel !== undefined) { if (!STT.MODEL_RE.test(String(b.sttModel))) bad('Tên model Hugging Face dạng chủ/tên, vd vinai/PhoWhisper-large'); patch.sttModel = String(b.sttModel); }
+        if (b.sttEnModel !== undefined) { if (b.sttEnModel !== '' && !STT.MODEL_RE.test(String(b.sttEnModel))) bad('Tên model tiếng Anh dạng chủ/tên, hoặc để trống để dùng chung model tiếng Việt'); patch.sttEnModel = String(b.sttEnModel); }
+        const sttWas = conf();
         if (patch.aiSource !== undefined && patch.aiSource !== conf().aiSource) note(patch.aiSource ? 'Đã cho Socin dùng model trên máy này làm nguồn AI cho dự án.' : 'Đã tắt nguồn AI cho Socin.');
         const was = conf().enabled; saveConf(patch);
+        const sttNow = conf();
+        if (sttNow.sttOn !== sttWas.sttOn) { if (sttNow.sttOn) { note('Đang nạp mô hình ghi giọng nói (lần đầu tải vài GB).'); stt.start(); } else { stt.stop(); note('Đã tắt ghi giọng nói ra chữ.'); } }
+        else if (sttNow.sttOn && (sttNow.sttModel !== sttWas.sttModel || sttNow.sttEnModel !== sttWas.sttEnModel)) stt.restart();
         if (patch.enabled === false) { for (const x of busy.values()) x.stop = true; denyAll(); note('Đã tắt máy trạm: không nhận việc từ máy khác.'); }
         if (patch.enabled !== undefined && patch.enabled !== was) kick(); // bật/tắt: nối lại hoặc ngắt
         else if (st.connected) hello(conf()).catch(() => {}); // đổi quyền: báo Socin, giữ kết nối
@@ -430,7 +463,9 @@ module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchIm
       return json(res, 404, { error: 'not found' }), true;
     } catch (e) { return json(res, [401, 409, 429, 502].includes(e.code) ? e.code : 400, { error: String(e.message || e) }), true; }
   };
-  handler.close = () => { stopped = true; kick(); };
+  if (autoStart && conf().sttOn) stt.start();
+  handler.close = () => { stopped = true; kick(); stt.stop(); };
+  handler.stt = stt;
   handler.setRouting = (r) => { routing = r || null; };
   handler.turn = turn; handler.onCmd = onCmd; handler.loop = loop; handler.state = st; handler.flush = flush;
   return handler;

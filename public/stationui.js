@@ -4,6 +4,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const api = async (method, p, data) => { const r = await fetch(p, { method, headers: { 'content-type': 'application/json' }, body: data ? JSON.stringify(data) : undefined }); let j = {}; try { j = await r.json(); } catch {} if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; };
 const hm = (t) => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 let S = null, busy = false, AIM = [];
+const STT_STATE = { off: 'Đang tắt', loading: 'Đang nạp mô hình (lần đầu tải vài GB)', ready: 'Sẵn sàng', error: 'Lỗi' };
 const MODES = { read: 'Chỉ xem (không thao tác)', edit: 'Xem và thao tác (lệnh lớn vẫn hỏi)', full: 'Đầy đủ (lệnh lớn vẫn hỏi)' };
 
 async function load() { S = await api('GET', '/api/station/status'); AIM = S.aiSource ? (await api('GET', '/api/station/ai-models').catch(() => ({ models: [] }))).models : []; render(); }
@@ -48,6 +49,11 @@ function render() {
       <label>Số yêu cầu cùng lúc<select id="aimx">${[1, 2, 3, 4].map((n) => `<option ${n === S.aiMax ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <div class="sm" id="aimods">${AIM.length ? AIM.map((m) => `<label><span><input type="checkbox" data-aim="${esc(m)}" ${!S.aiModels.length || S.aiModels.includes(m) ? 'checked' : ''}> ${esc(m)}</span></label>`).join('') : '<span class="mut">Chưa thấy model nào trong Ollama.</span>'}</div>
       <div class="mut sm">Đã phục vụ ${S.aiRun.served} yêu cầu${S.aiRun.failed ? `, lỗi ${S.aiRun.failed}` : ''}${S.aiRun.running ? `, đang chạy ${S.aiRun.running}` : ''}${S.aiRun.last ? ` · lần cuối ${esc(S.aiRun.last.model)} ${(S.aiRun.last.ms / 1000).toFixed(1)} giây` : ''}.</div>` : ''}
+      <label><span><input type="checkbox" id="stt" ${S.sttOn ? 'checked' : ''}> Ghi giọng nói ra chữ cho dự án (công cụ transcribe_audio, PhoWhisper)</span></label>
+      ${S.sttOn ? `<div class="mut sm">${STT_STATE[S.sttState] || esc(S.sttState)}${S.sttError ? ' · ' + esc(S.sttError) : ''}. Âm thanh chỉ nằm trong thư mục tạm vài giây rồi xoá; không lưu âm thanh hay chữ.</div>
+      <label>Model tiếng Việt<input id="sttm" value="${esc(S.sttModel)}"></label>
+      <label>Model tiếng Anh (để trống = dùng model tiếng Việt)<input id="sttem" value="${esc(S.sttEnModel)}"></label>
+      <div class="mut sm">Đã ghi ${S.sttRun.served} câu${S.sttRun.failed ? `, lỗi ${S.sttRun.failed}` : ''}${S.sttRun.last && S.sttRun.last.ok ? ` · lần cuối ${S.sttRun.last.seconds} giây âm thanh, ${(S.sttRun.last.ms / 1000).toFixed(1)} giây xử lý` : ''}.</div>` : ''}
       <div class="row"><button class="ghost sm" id="unpair">Gỡ ghép cặp</button></div></div>
     <div class="box"><b>Đang làm</b>${S.running.length ? `<ul class="log">${S.running.map((r) => `<li><span class="flex">⏳ ${esc(r.title || r.sid)}</span><button class="ghost sm" data-stop="${esc(r.sid)}">Dừng</button></li>`).join('')}</ul>` : '<p class="mut sm">Không có việc nào đang chạy.</p>'}
       <b>Cuộc trò chuyện từ xa</b>${S.sessions.length ? `<ul class="log">${S.sessions.map((s) => `<li><time>${s.updated ? hm(s.updated) : ''}</time><span>${s.kind === 'code' ? '⌨️ ' : '💬 '}${esc(s.title || s.sid)}</span></li>`).join('')}</ul>` : '<p class="mut sm">Chưa có.</p>'}</div>
@@ -57,6 +63,9 @@ function render() {
   $('mx').onchange = (e) => act(() => api('POST', '/api/station/config', { maxMode: e.target.value }));
   $('ac').onchange = (e) => act(() => api('POST', '/api/station/config', { allowCode: e.target.checked }));
   $('ais').onchange = (e) => act(() => api('POST', '/api/station/config', { aiSource: e.target.checked }));
+  $('stt').onchange = (e) => act(() => api('POST', '/api/station/config', { sttOn: e.target.checked }));
+  if ($('sttm')) $('sttm').onchange = (e) => act(() => api('POST', '/api/station/config', { sttModel: e.target.value.trim() }));
+  if ($('sttem')) $('sttem').onchange = (e) => act(() => api('POST', '/api/station/config', { sttEnModel: e.target.value.trim() }));
   if ($('aimx')) $('aimx').onchange = (e) => act(() => api('POST', '/api/station/config', { aiMax: Number(e.target.value) }));
   root.querySelectorAll('[data-aim]').forEach((c) => { c.onchange = () => act(() => api('POST', '/api/station/config', { aiModels: [...root.querySelectorAll('[data-aim]')].filter((x) => x.checked).map((x) => x.dataset.aim) })); });
   $('unpair').onclick = () => { if (confirm('Gỡ ghép cặp? Máy khác sẽ không chat với máy này được nữa cho tới khi ghép lại.')) act(() => api('POST', '/api/station/unpair', {})); };

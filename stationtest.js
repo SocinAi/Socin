@@ -82,7 +82,10 @@ const body = (req) => new Promise((r) => { let b = ''; req.on('data', (d) => (b 
   await new Promise((r) => socin.listen(0, '127.0.0.1', r));
   await new Promise((r) => ollama.listen(0, '127.0.0.1', r)); OLLAMA = `http://127.0.0.1:${ollama.address().port}`;
   const BASE = `http://127.0.0.1:${socin.address().port}`;
-  const h = station({ WS, cfg: {}, json, body, ai, code, proj, autoStart: false, reconnectMs: 50 });
+  const sttCalls = []; let sttState = 'off'; let sttOnState = null;
+  const sttImpl = (o) => { sttOnState = o.onState; return { start() { sttState = 'ready'; o.onState('ready'); }, stop() { sttState = 'off'; o.onState('off'); }, restart() {}, state: () => sttState, error: () => '', busy: () => 0,
+    async transcribe(b) { sttCalls.push({ b, opts: o.opts() }); if (b.audio_base64 === 'bad') throw Object.assign(new Error('Âm thanh quá 1 MB'), { code: 413 }); return { text: 'múc 0.01 lot vàng', alternatives: ['múc 0.01 lot vàng', 'mua 0.01 lot vàng'], confidence: 0.9, model: o.opts().model, seconds: 2.1, ms: 800 }; } }; };
+  const h = station({ WS, cfg: {}, json, body, ai, code, proj, sttImpl, autoStart: false, reconnectMs: 50 });
   const hub = http.createServer(async (q, r) => { const u = new URL(q.url, 'http://x'); if (!(await h(q, r, u))) json(r, 404, {}); });
   await new Promise((r) => hub.listen(0, '127.0.0.1', r));
   const P = hub.address().port;
@@ -222,6 +225,31 @@ const body = (req) => new Promise((r) => { let b = ''; req.on('data', (d) => (b 
   ok(st.aiRun.served === 3 && st.aiRun.running === 0, 'đếm số yêu cầu đã phục vụ');
   await api('/api/station/config', { aiSource: false });
   await until(() => S.hello.ai_source.on === false);
+
+  // ghi giọng nói ra chữ (transcribe_audio): mặc định tắt, bật thì báo Socin sẵn sàng, kết quả gửi lên đúng rid
+  ok(S.hello.ai_source.stt && S.hello.ai_source.stt.on === false && S.hello.ai_source.stt.ready === false, 'ghi giọng nói mặc định tắt');
+  const nRes = S.aiResults.length;
+  sendCmd({ t: 'ai', rid: 'sttrid001', op: 'stt', body: { audio_base64: 'AAAA', mime: 'audio/webm', language: 'vi' } });
+  await until(() => S.aiResults.length === nRes + 1);
+  ok(S.aiResults.at(-1).status === 403 && sttCalls.length === 0, 'chưa bật ghi giọng nói: từ chối, không chạy mô hình');
+  ok((await api('/api/station/config', { sttModel: 'không hợp lệ' })).s === 400, 'tên model Hugging Face phải dạng chủ/tên');
+  st = (await api('/api/station/config', { sttOn: true })).j;
+  ok(st.sttOn && st.sttState === 'ready' && st.sttModel === 'vinai/PhoWhisper-large' && st.sttEnModel === 'openai/whisper-large-v3-turbo', 'bật ghi giọng nói: mặc định PhoWhisper-large, tiếng Anh Whisper large-v3 turbo');
+  await until(() => S.hello.ai_source.stt.ready);
+  ok(S.hello.ai_source.stt.on && S.hello.ai_source.stt.model === 'vinai/PhoWhisper-large', 'báo Socin ghi giọng nói đã sẵn sàng (để hiện công cụ transcribe_audio)');
+  sendCmd({ t: 'ai', rid: 'sttrid002', op: 'stt', body: { audio_base64: 'AAAA', mime: 'audio/webm', language: 'vi', prompt: 'vàng, múc' } });
+  await until(() => S.aiResults.length === nRes + 2);
+  const sr = S.aiResults.at(-1);
+  ok(sr.ok && sr.rid === 'sttrid002' && sr.body.text === 'múc 0.01 lot vàng' && sr.body.alternatives.length === 2 && sr.body.confidence === 0.9, 'ghi giọng nói: gửi chữ, các cách nghe, độ tin lên Socin');
+  ok(sttCalls[0].b.prompt === 'vàng, múc' && ollamaHits.length === 3, 'chuyển nguyên yêu cầu cho bộ ghi, không gọi Ollama (dù nguồn AI chat đang tắt)');
+  sendCmd({ t: 'ai', rid: 'sttrid003', op: 'stt', body: { audio_base64: 'bad', mime: 'audio/webm' } });
+  await until(() => S.aiResults.length === nRes + 3);
+  ok(S.aiResults.at(-1).status === 413 && /1 MB/.test(S.aiResults.at(-1).body.error.message), 'lỗi của bộ ghi: gửi mã và câu ngắn');
+  st = (await api('/api/station/status')).j;
+  ok(st.sttRun.served === 1 && st.sttRun.failed === 1 && !st.log.some((l) => /múc 0.01/.test(l.text)), 'đếm số câu, nhật ký không có chữ nghe được');
+  await api('/api/station/config', { sttOn: false });
+  await until(() => S.hello.ai_source.stt.on === false);
+  ok(sttState === 'off', 'tắt ghi giọng nói: dừng tiến trình mô hình');
 
   // bị gỡ trên web
   S.revoked = true; sendCmd({ t: 'revoked' });
