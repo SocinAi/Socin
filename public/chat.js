@@ -286,7 +286,7 @@ function renderHead() {
     const a0 = $('crumb').querySelector('a'); if (a0) a0.onclick = () => go('projects', a0.dataset.p);
     return;
   }
-  if (S.view === 'plugins') { setHead('Thư viện', 'Plugin trên máy, kho plugin Socin, máy chủ MCP, cổng MCP cho AI khác'); return; }
+  if (S.view === 'plugins') { setHead('Thư viện', 'Plugin trên máy, kho plugin Socin, dịch vụ Store. Máy chủ MCP và cổng MCP ở Cài đặt'); return; }
   $('title').textContent = c ? c.title : 'Cuộc trò chuyện mới';
   $('crumb').innerHTML = p ? `<a data-p="${esc(p.id)}">${esc(p.icon)} ${esc(p.name)}</a>` : '';
   const a = $('crumb').querySelector('a'); if (a) a.onclick = () => go('projects', a.dataset.p);
@@ -1126,15 +1126,10 @@ function libHtml(lib) {
       ${p.needs.length ? `<p class="mut sm">Cần: ${esc(p.needs.join(' · '))}</p>` : ''}
       <div class="ft"><button class="${p.enabled ? 'ghost' : 'cta'} sm" data-libtog="${esc(p.id)}" data-on="${p.enabled ? 0 : 1}">${p.enabled ? 'Tắt' : 'Bật'}</button>${p.ui ? `<a class="sm" href="${esc(p.ui)}">Mở màn hình</a>` : ''}</div></div>`).join('')}</div>`;
 }
-/** Mẫu cấu hình HTTP cho cổng MCP: Cursor/Windsurf dùng mcpServers + url; VS Code dùng servers + type "http". token '' = che. */
-function gwHttp(gw, kind, token) {
-  const headers = { Authorization: 'Bearer ' + (token || '••••••') };
-  return kind === 'vscode' ? { servers: { socin: { type: 'http', url: gw.url, headers } } } : { mcpServers: { socin: { url: gw.url, headers } } };
-}
 async function renderPlugins() {
   const el = $('v-plugins');
   el.innerHTML = '<div class="page"><div class="pagein"><p class="mut">Đang tải…</p></div></div>';
-  const [cat, gw, dk, lib] = await Promise.all([api('GET', '/api/ai/plugins').catch(() => ({ plugins: [], servers: [], store: [] })), api('GET', '/api/ai/gateway').catch((e) => ({ locked: true, error: e.message })), api('GET', '/api/desktop/status').catch(() => null), api('GET', '/api/plugins').catch(() => ({ plugins: [], cats: {} }))]);
+  const [cat, dk, lib] = await Promise.all([api('GET', '/api/ai/plugins').catch(() => ({ plugins: [], servers: [], store: [] })), api('GET', '/api/desktop/status').catch(() => null), api('GET', '/api/plugins').catch(() => ({ plugins: [], cats: {} }))]);
   const servers = cat.servers || [];
   const instOf = (p) => servers.find((s) => s.pluginId === p.id);
   const a = S.account;
@@ -1150,31 +1145,8 @@ async function renderPlugins() {
         <div class="ft">${builtin ? (blocked ? '<button class="cta sm" data-login="1">Đăng nhập</button>' : '') : s ? `<button class="ghost sm" data-test="${esc(s.id)}">Thử</button><button class="ghost sm" data-tog="${esc(s.id)}" data-on="${s.enabled ? 0 : 1}">${s.enabled ? 'Tắt' : 'Bật'}</button>` : `<button class="cta sm" data-inst="${esc(p.id)}">Cài</button>`}${p.homepage ? `<a class="sm" href="${esc(p.homepage)}" target="_blank" rel="noopener">Trang chủ</a>` : ''}</div><div class="sm mut" data-res="${esc(s ? s.id : p.id)}"></div></div>`; }).join('')}</div>
     ${cat.store && cat.store.length ? `<h2>Dịch vụ trong Store Socin</h2><div class="cards">${cat.store.map((i) => `<div class="pcard"><b>${esc(i.name)}</b><p>${esc(i.description)}</p><div class="ft"><span class="tag">${Number(i.price_vnd).toLocaleString('vi-VN')}đ${i.recurring ? '/tháng' : ''}</span>${cat.storeUrl ? `<a class="sm" href="${esc(cat.storeUrl)}" target="_blank" rel="noopener">Mua trong Socin</a>` : ''}</div></div>`).join('')}</div>` : ''}
     ${dk ? desktopBox(dk) : ''}
-    <h2>Máy chủ MCP đã kết nối</h2>
-    <div class="box">${servers.map((s) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><b style="min-width:150px">${esc(s.name)}</b><span class="mut sm" style="flex:1;word-break:break-all">${esc(s.kind === 'mcp-http' ? (s.url === 'auto' ? 'tự dò cổng S Draw' : s.url) : [s.command, ...(s.args || [])].join(' '))}${s.hasToken ? ' · có mã khoá' : ''}${s.error ? ` · <span class="err">${esc(s.error)}</span>` : ''}</span><span class="tag ${s.enabled ? 'ok' : ''}">${s.enabled ? 'Bật' : 'Tắt'}</span><button class="ghost sm" data-test="${esc(s.id)}">Thử</button><button class="ghost sm" data-tog="${esc(s.id)}" data-on="${s.enabled ? 0 : 1}">${s.enabled ? 'Tắt' : 'Bật'}</button>${s.builtin ? '' : `<button class="ghost sm" data-rm="${esc(s.id)}">Gỡ</button>`}</div><div class="sm mut" data-res="${esc(s.id)}"></div>`).join('') || '<p class="mut">Chưa có.</p>'}
-      <details style="margin-top:10px"><summary style="cursor:pointer"><b>Thêm máy chủ MCP khác</b></summary><div class="form" style="margin-top:10px">
-        <div class="row"><label style="flex:1">Tên<input id="mxName" placeholder="Ví dụ: Notion của tôi"></label><label>Kiểu<select id="mxKind"><option value="mcp-http">HTTP (URL)</option><option value="mcp-stdio">Chạy lệnh trên máy (stdio)</option></select></label></div>
-        <label id="mxUrlL">Địa chỉ<input id="mxUrl" placeholder="https://…/mcp hoặc http://127.0.0.1:cổng/mcp"></label>
-        <div class="row" id="mxCmdL" hidden><label style="width:140px">Lệnh<input id="mxCmd" placeholder="npx"></label><label style="flex:1">Tham số<input id="mxArgs" placeholder="-y @scope/server"></label></div>
-        <label>Mã khoá (tuỳ chọn, gửi dạng Bearer; lưu trên máy này)<input id="mxTok" type="password" autocomplete="off"></label>
-        <div class="row"><span class="err" id="mxErr"></span><span class="flex"></span><button class="cta" id="mxAdd">Thêm</button></div></div></details></div>
-    ${gw && gw.locked ? `<h2>Cổng MCP của Socin Studio</h2><div class="box sm">${esc(gw.error)} Đóng tab này rồi mở lại Studio bằng start.command.</div>` : ''}
-    ${gw && !gw.locked ? `<h2>Cổng MCP của Socin Studio: cho Claude, ChatGPT, Cursor gọi vào các ứng dụng Socin</h2>
-    <div class="box form">
-      <div class="row"><b style="flex:1">Cho AI khác kết nối</b><span class="tag ${gw.enabled ? 'ok' : ''}">${gw.enabled ? 'Đang bật' : 'Đang tắt'}</span><button class="${gw.enabled ? 'ghost' : 'cta'}" id="gwTog">${gw.enabled ? 'Tắt' : 'Bật'}</button></div>
-      <label>Bộ lệnh đưa cho AI bên ngoài<select id="gwSet"><option value="all" ${gw.toolset === 'all' ? 'selected' : ''}>Đủ: mọi lệnh như trước (tốn token nhất)</option><option value="lean" ${gw.toolset === 'lean' ? 'selected' : ''}>Vừa: lệnh lõi + plugin đang dùng, plugin khác gọi qua thư viện</option><option value="compact" ${gw.toolset === 'compact' ? 'selected' : ''}>Gọn: 4 lệnh gốc (socin_find, socin_run…), ít token nhất</option></select></label>
-      <label>Quyền của AI bên ngoài<select id="gwMode"><option value="read" ${gw.mode === 'read' ? 'selected' : ''}>Chỉ xem</option><option value="edit" ${gw.mode === 'edit' ? 'selected' : ''}>Xem và thao tác (không triển khai, không tạo bài)</option><option value="full" ${gw.mode === 'full' ? 'selected' : ''}>Đầy đủ (cả triển khai VPS, tạo bài nháp Socin, giao việc code cho thợ)</option></select></label>
-      <div class="sm"><b>Claude Desktop</b> (stdio, không lộ mã khoá trong file cấu hình): <button class="ghost sm" id="gwClaude">Thêm vào Claude Desktop</button> <span class="mut" id="gwClaudeRes"></span><pre>${esc(JSON.stringify({ mcpServers: { socin: gw.stdio } }, null, 2))}</pre></div>
-      <div class="sm"><b>Claude Code</b> (stdio, mọi thư mục, không lộ mã khoá): <button class="${gw.claudeCode ? 'cta' : 'ghost'} sm" id="gwCC">Thêm vào Claude Code</button> <span class="mut" id="gwCCRes">${gw.claudeCode ? '' : 'Máy này chưa có lệnh claude: cài Claude Code rồi bấm, hoặc chép lệnh dưới chạy trong Terminal.'}</span><pre>${esc(gw.claudeCodeCmd || '')}</pre></div>
-      <div class="sm"><b>Gemini CLI</b> (stdio, ghi ~/.gemini/settings.json, có bản sao lưu): <button class="${gw.gemini && gw.gemini.added ? 'ghost' : 'cta'} sm" id="gwGem">${gw.gemini && gw.gemini.added ? 'Đã nối · nối lại' : 'Thêm vào Gemini CLI'}</button> <span class="mut" id="gwGemRes"></span></div>
-      <div class="sm"><b>Codex</b> (CLI, app Codex, tiện ích IDE dùng chung ~/.codex/config.toml): <button class="${gw.codex && gw.codex.added ? 'ghost' : 'cta'} sm" id="gwCodex">${gw.codex && gw.codex.added ? 'Đã nối · nối lại' : 'Thêm vào Codex'}</button> <span class="mut" id="gwCodexRes"></span></div>
-      <div class="sm"><b>Cursor, Windsurf, VS Code</b> (HTTP): địa chỉ <code>${esc(gw.url)}</code>, header <code>Authorization: Bearer …</code> <button class="ghost sm" id="gwShow">Hiện mã khoá</button> <button class="ghost sm" id="gwNew">Đổi mã khoá</button>
-        <div class="mut">Cursor, Windsurf (~/.cursor/mcp.json, mcp_config.json):</div><pre id="gwCursor">${esc(JSON.stringify(gwHttp(gw, 'cursor', ''), null, 2))}</pre>
-        <div class="mut">VS Code (.vscode/mcp.json, hoặc lệnh MCP: Add Server):</div><pre id="gwVsc">${esc(JSON.stringify(gwHttp(gw, 'vscode', ''), null, 2))}</pre>
-        <div class="mut">Cổng 4777 bận thì Studio tự nhảy sang cổng khác và mẫu HTTP phải sửa lại; Claude Code/Desktop dùng stdio nên không bị.</div></div>
-      <div class="sm mut"><b>ChatGPT</b> chỉ kết nối máy chủ MCP qua https công khai, chưa gọi thẳng được vào máy này; dùng Claude Desktop hoặc Cursor, hoặc mở cổng qua đường hầm (Tailscale Funnel, Cloudflare Tunnel) nếu thật sự cần.</div>
-      ${gw.log && gw.log.length ? `<div class="sm mut">Gọi gần đây: ${gw.log.map((l) => `${esc(l.tool)} ${l.ok ? '✓' : '✗'} ${new Date(l.at).toLocaleTimeString('vi-VN')}`).join(' · ')}</div>` : ''}
-    </div>` : ''}
+    <h2>MCP</h2>
+    <div class="box row"><div style="flex:1"><b>${servers.filter((s) => s.enabled).length} máy chủ MCP đang bật${servers.some((s) => s.enabled && s.error) ? ' · <span class="err">có máy chủ lỗi</span>' : ''}</b><div class="mut sm">Thêm, sửa, thử máy chủ MCP và quản lý AI khác (Claude Code, Codex, Gemini, Cursor…) nối vào Studio ở Cài đặt → MCP.</div></div><a class="ghost sm btnlink" href="/settings.html#mcp">Mở Cài đặt MCP</a></div>
   </div></div>`;
   const q = (s) => el.querySelectorAll(s);
   $('plLogin').onclick = openLogin; q('[data-login]').forEach((b) => { b.onclick = openLogin; });
@@ -1187,7 +1159,6 @@ async function renderPlugins() {
     try { await api('POST', '/api/ai/mcp/servers', { pluginId: p.id, id: p.id, name: p.name, kind: p.kind, url: p.url, command: p.command, args, token }); await loadTools(); renderPlugins(); } catch (e) { alert(e.message); }
   }; });
   q('[data-tog]').forEach((b) => { b.onclick = async () => { await api('POST', '/api/ai/mcp/toggle', { id: b.dataset.tog, enabled: b.dataset.on === '1' }); await loadTools(); renderPlugins(); }; });
-  q('[data-rm]').forEach((b) => { b.onclick = async () => { if (!confirm('Gỡ máy chủ MCP này?')) return; await api('POST', '/api/ai/mcp/remove', { id: b.dataset.rm }); await loadTools(); renderPlugins(); }; });
   q('[data-test]').forEach((b) => { b.onclick = async () => {
     const out = el.querySelector(`[data-res="${b.dataset.test}"]`); if (out) out.textContent = 'Đang thử…';
     const r = await api('POST', '/api/ai/mcp/test', { id: b.dataset.test });
@@ -1196,19 +1167,6 @@ async function renderPlugins() {
   }; });
   if (dk) bindDesktop(el);
   q('[data-libtog]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { await api('POST', '/api/plugins/toggle', { id: b.dataset.libtog, enabled: b.dataset.on === '1' }); await loadTools(); } catch (e) { alert(e.message); } renderPlugins(); }; });
-  $('mxKind').onchange = () => { const st = $('mxKind').value === 'mcp-stdio'; $('mxUrlL').hidden = st; $('mxCmdL').hidden = !st; };
-  $('mxAdd').onclick = async () => { try { await api('POST', '/api/ai/mcp/servers', { name: $('mxName').value, kind: $('mxKind').value, url: $('mxUrl').value, command: $('mxCmd').value, args: $('mxArgs').value, token: $('mxTok').value }); await loadTools(); renderPlugins(); } catch (e) { $('mxErr').textContent = e.message; } };
-  if (gw && !gw.locked) {
-    $('gwTog').onclick = async () => { await api('POST', '/api/ai/gateway', { enabled: !gw.enabled }); renderPlugins(); };
-    $('gwMode').onchange = async (e) => { await api('POST', '/api/ai/gateway', { mode: e.target.value }); };
-    $('gwSet').onchange = async (e) => { await api('POST', '/api/ai/gateway', { toolset: e.target.value }); };
-    $('gwClaude').onclick = async () => { try { const r = await api('POST', '/api/ai/gateway/claude-desktop'); $('gwClaudeRes').textContent = r.error ? r.error : `Đã ghi ${r.path}. ${r.note}${gw.enabled ? '' : ' Nhớ bật cổng.'}`; } catch (e) { $('gwClaudeRes').textContent = e.message; } };
-    $('gwShow').onclick = async () => { const g = await api('GET', '/api/ai/gateway'); $('gwCursor').textContent = JSON.stringify(gwHttp(g, 'cursor', g.token), null, 2); $('gwVsc').textContent = JSON.stringify(gwHttp(g, 'vscode', g.token), null, 2); };
-    const gwAdd = (btn, res, url) => { $(btn).onclick = async () => { const b = $(btn); b.disabled = true; $(res).textContent = 'Đang thêm…'; try { const r = await api('POST', url); $(res).textContent = r.error ? r.error : r.note; if (!r.error) b.textContent = 'Đã nối · nối lại'; if (!gw.enabled) renderPlugins(); } catch (e) { $(res).textContent = e.message; } b.disabled = false; }; };
-    gwAdd('gwGem', 'gwGemRes', '/api/ai/gateway/gemini'); gwAdd('gwCodex', 'gwCodexRes', '/api/ai/gateway/codex');
-    $('gwCC').onclick = async () => { const b = $('gwCC'); b.disabled = true; $('gwCCRes').textContent = 'Đang thêm…'; try { const r = await api('POST', '/api/ai/gateway/claude-code'); $('gwCCRes').textContent = r.error ? r.error : r.note; if (!gw.enabled) renderPlugins(); } catch (e) { $('gwCCRes').textContent = e.message; } b.disabled = false; };
-    $('gwNew').onclick = async () => { if (!confirm('Đổi mã khoá? Client HTTP đang dùng mã cũ phải cập nhật lại.')) return; await api('POST', '/api/ai/gateway', { newToken: true }); renderPlugins(); };
-  }
 }
 
 // ---------- khởi động ----------
@@ -1224,6 +1182,7 @@ async function renderPlugins() {
   if (['plugins', 'projects', 'flows', 'agents', 'schedules'].includes(h)) go(h);
   pollNow();
   if (h === 'model') $('modelBtn').click();
+  if (h === 'memory') openUserMemory(); // từ Cài đặt → Trí nhớ
   if (!S.account.linked && !store.get('sc.offlineOk', false)) { openLogin(); store.set('sc.offlineOk', true); }
   setInterval(() => { if (!S.busy) loadApps(); }, 20000);
 })();

@@ -124,6 +124,16 @@ Thanh trái → **Công cụ → S Terminal** (`/terminal.html`): terminal chạ
 - Mỗi lệnh chạy riêng bằng shell của máy (zsh/bash, đăng nhập), không cần gói native; không hợp với chương trình toàn màn hình (vim, top) hay lệnh hỏi mật khẩu.
 - Mã: `socinterminal.js`, `public/terminal.html`, `public/terminalui.js`. Test: `node termtest.js`.
 
+## Cài đặt (tài khoản, MCP, model, quyền lệnh, trí nhớ, tìm web)
+
+Thanh trái → **Cài đặt** (`/settings.html`, luôn hiện dưới nhóm Công cụ). Gom các cài đặt trước đây nằm rải rác (nút Model, cuối trang Thư viện, Socin Code, cột Ngữ cảnh) vào một trang có 6 mục, mở thẳng bằng `#mcp`, `#model`…:
+- **Chung:** tài khoản Socin (đăng nhập, đổi, **Đăng xuất** bỏ khoá của máy), thông tin máy (thư mục làm việc, Node, git, gh, Python, Playwright).
+- **MCP:** ô tóm tắt (máy chủ đã kết nối, số lệnh, lỗi, cổng bật/tắt, AI đang nối). *Máy chủ MCP Studio đang dùng*: trạng thái từng máy chủ (đã kết nối · n lệnh / lỗi kèm lý do / chưa kiểm tra / tắt), giờ kiểm tra gần nhất, **Thử** (xem danh sách lệnh và mức quyền), **Sửa** (tên, địa chỉ, lệnh, mã khoá; để trống giữ mã cũ), Bật/Tắt, Gỡ, **Kiểm tra tất cả**, **Thêm máy chủ**. *AI khác nối vào Studio*: bật/tắt cổng, bộ lệnh, quyền; bảng **Đang nối** (client nào, qua stdio hay HTTP, bản, số lần gọi, gần nhất); bảng **Đã cài vào** Claude Code / Claude Desktop / Codex / Gemini CLI với nút Thêm vào, Nối lại, **Gỡ** (có bản sao lưu `.bak-shub`); mẫu dán cho Cursor/Windsurf/VS Code, hiện/đổi mã khoá; lệnh gọi gần đây kèm tên client.
+- **Model & AI:** chế độ model (Tự động / AI Socin / trên máy), trạng thái Ollama, đội AI (Điều phối, Thư ký, Thợ phụ) và lối sang bảng chi tiết. **Quyền lệnh:** lệnh đã đặt Luôn cho phép/Chặn, đổi hoặc đưa hết về Hỏi mỗi lần. **Trí nhớ:** bật/tắt, thư ký tự rút, lối sang `/#memory`. **Tìm web:** nguồn, nhà cung cấp, khoá/địa chỉ, Thử tìm.
+- Cổng MCP cấp mã phiên `Mcp-Session-Id` mỗi lần `initialize` và nhớ tên client (`clientInfo`) trong bộ nhớ, tối đa 30 phiên; cầu nối `mcp-stdio.js` gửi lại mã phiên kèm `x-socin-bridge: stdio`. `DELETE /mcp` kết thúc phiên. Đường mới: `POST /api/ai/gateway/remove` (gỡ khỏi client), `POST /api/ai/gateway/sessions` (bỏ phiên khỏi danh sách), `POST /api/ai/logout`; cả ba cần mã giao diện (`uiauth.js`).
+- Trang Thư viện giữ kho plugin; phần máy chủ MCP và cổng MCP chuyển sang Cài đặt → MCP (Thư viện có nút mở).
+- Mã: `public/settings.html`, `public/settingscore.js` (lõi thuần), `public/settingsui.js`, `socinai.js`, `mcp-stdio.js`, `mcpclient.js`. Test: `node settingstest.js`, `node socinaitest.js`, `node uiauthtest.js`. Ảnh: `docs/cai-dat/`.
+
 ## AI tại máy (bảng theo dõi model Ollama)
 
 Thanh trái → **Công cụ → AI tại máy** (`/monitor.html`). Xem ngay trên máy đang cài Studio (học bố cục màn Monitor của Strata):

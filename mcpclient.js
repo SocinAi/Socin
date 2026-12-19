@@ -137,7 +137,7 @@ module.exports = function mcpClients({ dir, fetchImpl }) {
   const write = (list) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(list, null, 2), { mode: 0o600 }); };
   // S Draw có sẵn (tự dò cổng của S Draw), người dùng tắt được
   const servers = () => { const l = read(); if (!l.some((s) => s.id === 'sdraw')) l.unshift({ id: 'sdraw', pluginId: 'sdraw', name: 'S Draw', kind: 'mcp-http', url: 'auto', enabled: true, builtin: true }); return l; };
-  const pub = (s) => ({ id: s.id, pluginId: s.pluginId || null, name: s.name, kind: s.kind, url: s.kind === 'mcp-http' ? s.url : undefined, command: s.kind === 'mcp-stdio' ? s.command : undefined, args: s.kind === 'mcp-stdio' ? s.args : undefined, enabled: s.enabled !== false, hasToken: !!s.token, builtin: !!s.builtin, tools: (cache.get(s.id) || {}).error ? null : (cache.get(s.id) || {}).tools?.length ?? null, error: (cache.get(s.id) || {}).error || '' });
+  const pub = (s) => ({ id: s.id, pluginId: s.pluginId || null, name: s.name, kind: s.kind, url: s.kind === 'mcp-http' ? s.url : undefined, command: s.kind === 'mcp-stdio' ? s.command : undefined, args: s.kind === 'mcp-stdio' ? s.args : undefined, enabled: s.enabled !== false, hasToken: !!s.token, builtin: !!s.builtin, checkedAt: (cache.get(s.id) || {}).at || null, tools: (cache.get(s.id) || {}).error ? null : (cache.get(s.id) || {}).tools?.length ?? null, error: (cache.get(s.id) || {}).error || '' });
   const connOf = (s) => {
     let c = conns.get(s.id);
     if (!c || c.srv !== s) { if (c) c.close(); c = s.kind === 'mcp-stdio' ? new StdioConn(s) : new HttpConn(s, fetchImpl); conns.set(s.id, c); }
