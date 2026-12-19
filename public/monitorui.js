@@ -40,7 +40,8 @@ function stateCard(s) {
     right = `${M.fmtTok(live.tokens)} token${live.decodeTps ? ' · ' + live.decodeTps + ' tok/s' : ''}`; p = fill || 4;
     if (s.live.length > 1) extra = `<span class="mmut">+${s.live.length - 1} lượt khác đang chạy</span>`;
   } else if (top) {
-    line = `${esc(top.name)}${top.roles.length ? ' · ' + esc(top.roles.join(', ')) : ''} nằm sẵn trong bộ nhớ`;
+    const nm = (m) => `${esc(m.name)}${m.roles.length ? ' (' + esc(m.roles.join(', ')) + ')' : ''}`;
+    line = s.loaded.length > 1 ? `${s.loaded.length} model nằm sẵn trong bộ nhớ: ${s.loaded.map(nm).join(', ')}` : `${nm(top)} nằm sẵn trong bộ nhớ`;
     right = top.expiresIn !== null ? `tự gỡ sau ${M.fmtSec(top.expiresIn)}` : ''; p = 0;
   } else line = 'Chưa có model nào trong bộ nhớ. Model nạp khi có câu hỏi đầu tiên, hoặc bấm Nạp ở thẻ Chi tiết.';
   return `<section class="mcard"><div class="mrow sp"><div class="mrow"><h3>Trạng thái model</h3><span class="badge ${s.state.tone}"><i></i>${esc(s.state.label)}</span></div>${extra}</div>
@@ -63,7 +64,7 @@ function metrics(s) {
   const memTotal = g && g.memTotal; const memUsed = g && g.memUsed !== null ? g.memUsed : null;
   const vram = `<section class="mcard metric"><div class="hd"><span>${g && g.unified ? 'Bộ nhớ GPU (chung)' : 'VRAM'}</span><span>${memUsed !== null ? 'Đo thật' : 'Theo Ollama'}</span></div>
     <div class="big"><div><span class="v">${memUsed !== null ? M.round1(memUsed / M.GB) : M.round1(vramSum / M.GB)}</span><span class="u">${memTotal ? '/ ' + M.fmtGb(memTotal) : 'GB'}</span>
-    <div class="sub">${s.loaded.length ? `Model chiếm ${M.fmtGb(vramSum)} · ${s.loaded.length} model` : 'Chưa nạp model'}</div></div></div>
+    <div class="sub" title="Số to: bộ nhớ GPU đang dùng thật (ioreg/nvidia-smi). Dòng này: Ollama báo dành cho model (gồm cả phần giữ chỗ ngữ cảnh), nên có thể lớn hơn.">${s.loaded.length ? `Ollama dành cho model ${M.fmtGb(vramSum)} · ${s.loaded.length} model` : 'Chưa nạp model'}</div></div></div>
     ${spark(h.map((x) => x.gpuMem), memTotal || undefined)}</section>`;
   const cpu = `<section class="mcard metric"><div class="hd"><span>CPU</span><span>Đo thật</span></div>
     <div class="big"><div><span class="v">${dash(s.sys.cpu)}</span><span class="u">%</span><div class="sub" title="${esc(s.machine.cpuName)}">${esc(s.machine.cpuName)} · ${s.machine.cores} lõi</div></div></div>
@@ -109,7 +110,8 @@ function detail(s) {
 
 function render() {
   if (!st) { root.innerHTML = `<div class="mempty">${err ? 'Không đọc được số đo: ' + esc(err) : 'Đang đọc số đo…'}</div>`; return; }
-  const top = st.live[0] ? st.live[0].model : st.loaded[0] ? st.loaded[0].name : '';
+  const lastRun = st.runs[0] && st.loaded.find((m) => M.same(m.name, st.runs[0].model));
+  const top = st.live[0] ? st.live[0].model : lastRun ? lastRun.name : st.loaded[0] ? st.loaded[0].name : '';
   const tm = st.loaded.find((m) => M.same(m.name, top));
   $('topModel').textContent = top ? `${top}${tm && tm.ctx ? ' · ' + M.fmtTok(tm.ctx) : ''}` : '';
   const warn = err ? `<div class="mwarn">Mất kết nối với Studio: ${esc(err)}</div>` : '';
