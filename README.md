@@ -124,6 +124,15 @@ Thanh trái → **Công cụ → S Terminal** (`/terminal.html`): terminal chạ
 - Mỗi lệnh chạy riêng bằng shell của máy (zsh/bash, đăng nhập), không cần gói native; không hợp với chương trình toàn màn hình (vim, top) hay lệnh hỏi mật khẩu.
 - Mã: `socinterminal.js`, `public/terminal.html`, `public/terminalui.js`. Test: `node termtest.js`.
 
+## AI tại máy (bảng theo dõi model Ollama)
+
+Thanh trái → **Công cụ → AI tại máy** (`/monitor.html`). Xem ngay trên máy đang cài Studio (học bố cục màn Monitor của Strata):
+- **Tổng quan:** trạng thái model (đang trả lời / đã nạp, đang rảnh / chưa nạp / Ollama chưa chạy, nút Bật Ollama), tốc độ sinh chữ và đọc prompt (token/giây), GPU %, bộ nhớ GPU (Mac: bộ nhớ chung), CPU, mỗi thẻ có biểu đồ 3 phút; độ đầy ngữ cảnh của lượt gần nhất, phần model nằm trong bộ nhớ GPU (dưới 100% là có phần chạy bằng CPU), RAM hệ thống.
+- **Chi tiết:** model đang nạp (vai Thợ/Thư ký, dung lượng, % trong GPU, ngữ cảnh, tự gỡ sau bao lâu, nút **Gỡ khỏi bộ nhớ**), lượt gần đây của Studio (Trò chuyện, Socin Code, Thợ, Thư ký: token đọc/sinh, tok/s, thời gian; chỉ số đo, không lưu nội dung), model đã tải (nút **Nạp sẵn** 30 phút), thông tin máy và hồ sơ máy. **Lưu bản chụp** tải số đo ra JSON.
+- Số đo: Apple Silicon đọc `ioreg` (không cần sudo), NVIDIA đọc `nvidia-smi`, RAM macOS từ `vm_stat`; Ollama qua `/api/ps`, `/api/tags`, `/api/version`. Chỉ lấy mẫu (2 giây) khi trang đang mở. Ollama ở máy khác thì báo rõ số GPU/CPU là của máy đang mở Studio.
+- AI: lệnh `local_ai_status` (chỉ đọc) trả model đang nạp, vai, tốc độ, GPU/CPU/RAM.
+- Mã: `socinmonitor.js`, `public/monitorcore.js`, `public/monitor.html`, `public/monitorui.js`; lượt đang chạy ghi trong `llmChat` (`socinai.js`). Test: `node monitortest.js` (có trong `npm test`).
+
 ## Điều khiển ứng dụng máy tính (agent-desktop)
 
 Tuỳ chọn, mặc định **tắt**. Bật ở **Plugin & kết nối → Điều khiển ứng dụng máy tính**. Studio gọi [agent-desktop](https://github.com/vercel-labs/agent-desktop) (Vercel Labs, Apache-2.0, miễn phí, chạy offline) để đọc và thao tác ứng dụng trên máy qua cây trợ năng của hệ điều hành (macOS AX, Windows UI Automation, Linux AT-SPI), không chụp màn hình. agent-desktop không có model: model của Studio (Claude điều phối hoặc Ollama) quyết định.

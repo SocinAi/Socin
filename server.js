@@ -25,11 +25,12 @@ const DEFAULT_APPS = [
   { id: 'browser', name: 'Trình duyệt Socin', icon: '🌐', type: 'internal', path: '/browser.html', desc: 'Tiện ích Chrome/Edge: AI đọc trang, bấm, điền form, lấy dữ liệu ra CSV theo lời bạn' },
   { id: 'skills', name: 'Skill & MCP', icon: '🧩', type: 'internal', path: '/skills.html', desc: 'Thư viện skill và lệnh MCP theo từng sản phẩm Socin: xem, tìm, bật tắt' },
   { id: 'terminal', name: 'S Terminal', icon: '⌨️', type: 'internal', path: '/terminal.html', desc: 'Terminal ngay trong Studio: nhiều phiên, menu lệnh nhanh, AI chạy lệnh khi bạn đồng ý' },
+  { id: 'monitor', name: 'AI tại máy', icon: '📈', type: 'internal', path: '/monitor.html', desc: 'Bảng theo dõi model Ollama trên máy: đang trả lời, token/giây, GPU, bộ nhớ, CPU, ngữ cảnh; nạp hoặc gỡ model' },
 ];
 const APPS = Array.isArray(cfg.apps) && cfg.apps.length ? [...cfg.apps] : [...DEFAULT_APPS];
 if (!APPS.some((a) => a.id === 'vps')) APPS.splice(2, 0, DEFAULT_APPS.find((a) => a.id === 'vps'));
 if (!APPS.some((a) => a.id === 'ci')) { const i = APPS.findIndex((a) => a.id === 'test'); APPS.splice(i >= 0 ? i : 0, 0, DEFAULT_APPS.find((a) => a.id === 'ci')); }
-for (const id of ['github', 'files', 'claude', 'creator', 'zoom', 'remote', 'browser', 'skills', 'terminal']) if (!APPS.some((a) => a.id === id)) { const i = APPS.findIndex((a) => a.id === 'vps'); APPS.splice(i >= 0 ? i + 1 : APPS.length, 0, DEFAULT_APPS.find((a) => a.id === id)); }
+for (const id of ['github', 'files', 'claude', 'creator', 'zoom', 'remote', 'browser', 'skills', 'terminal', 'monitor']) if (!APPS.some((a) => a.id === id)) { const i = APPS.findIndex((a) => a.id === 'vps'); APPS.splice(i >= 0 ? i + 1 : APPS.length, 0, DEFAULT_APPS.find((a) => a.id === id)); }
 const appById = (id) => APPS.find((a) => a.id === id);
 const WS = expand(cfg.workspace);
 // Mã giao diện: chỉ giao diện Studio (mở từ start.command) mới quản lý được cổng MCP, máy chủ MCP (uiauth.js)
@@ -400,6 +401,8 @@ const desktopHandle = require('./socindesktop')({ WS, json, body, ai: aiHandle }
 // Thư viện plugin: plugins/<id>/socin-plugin.json; lệnh plugin cất trong thư viện, AI gọi khi cần (socin_find, socin_run)
 // S Terminal: terminal trong Studio (nhóm Công cụ), lệnh terminal_run cho AI luôn hỏi trước
 const termHandle = require('./socinterminal')({ WS, json, body, ai: aiHandle });
+// AI tại máy: bảng theo dõi model Ollama (tốc độ, GPU, bộ nhớ, ngữ cảnh), lệnh local_ai_status chỉ đọc
+const monitorHandle = require('./socinmonitor')({ WS, json, body, ai: aiHandle });
 const pluginsHandle = require('./plugins')({ WS, ROOT, json, body, ai: aiHandle });
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -433,6 +436,7 @@ const server = http.createServer(async (req, res) => {
     if (await browserHandle(req, res, u)) return;
     if (await desktopHandle(req, res, u)) return;
     if (await termHandle(req, res, u)) return;
+    if (await monitorHandle(req, res, u)) return;
     if (await projHandle(req, res, u)) return;
     if (await threadHandle(req, res, u)) return;
     if (await importHandle(req, res, u)) return;

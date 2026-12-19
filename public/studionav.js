@@ -1,4 +1,4 @@
-// Socin Studio: thanh trái dùng chung (Trò chuyện, Code, Trình duyệt, Máy trạm).
+// Socin Studio: thanh trái dùng chung (Trò chuyện, Code, Trình duyệt, Máy trạm, AI tại máy).
 // Bốn mục chính luôn hiện (Trò chuyện, Dự án, Socin Code, Thư viện); các công cụ ít dùng gom vào nhóm "Công cụ" (nhớ mở/đóng). Thanh trái thu gọn được.
 // Trang chat dùng data-view (chat.js gắn sự kiện), trang khác dùng liên kết /#view.
 (() => {
@@ -21,6 +21,7 @@ const ICON = {
   browser: svg('<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16"/>'),
   terminal: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>'),
   station: svg('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+  monitor: svg('<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'),
   apps: svg('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>'),
   plugins: svg('<path d="M4 19V5M9 19V5M14 19l-2-14M17 5l3 14"/>'),
   more: svg('<path d="m9 6 6 6-6 6"/>'),
@@ -42,6 +43,7 @@ const TOOLS = [
   ['browser', 'Trình duyệt', null, '/browser.html', 'browser'],
   ['terminal', 'S Terminal', null, '/terminal.html', 'terminal'],
   ['station', 'Máy trạm', null, '/station.html', 'station'],
+  ['monitor', 'AI tại máy', null, '/monitor.html', 'monitor'],
   ['apps', 'Ứng dụng', null, '/apps.html', null],
 ];
 const item = ([id, label, view, href, pg]) => {

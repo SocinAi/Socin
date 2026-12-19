@@ -9,6 +9,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 const AI = require('./public/aicore.js');
+const MonCore = require('./public/monitorcore.js');
 const Sys = require('./syscmd');
 const ProjCore = require('./public/projcore.js');
 const CodeCore = require('./public/codecore.js');
@@ -336,9 +337,21 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   }
   /** Một lượt model trên máy (Ollama). onDelta: hỏi kiểu stream, báo từng đoạn chữ (trả lời chạy chữ dần). signal: người dùng bấm Dừng. */
   /** opts: { system (lời nhắc riêng, vd thợ code tại máy; bỏ luật cốt lõi Socin cho gọn), timeoutMs }. */
+  // Lượt đang chạy + lượt gần nhất của model trên máy (bảng "AI tại máy" đọc qua handler.llmActivity). Chỉ giữ số đo, không giữ nội dung.
+  const llmLive = new Map(); let llmRuns = []; let liveSeq = 0;
+  function liveEnd(id, d, ok) {
+    const l = llmLive.get(id); llmLive.delete(id); if (!l) return;
+    llmRuns = [{ model: l.model, source: l.source, at: Date.now(), ok: !!ok, streamed: l.streamed, ...(MonCore.runStats(d) || { outTokens: l.tokens, totalSec: MonCore.round1((Date.now() - l.startedAt) / 1000) }) }, ...llmRuns].slice(0, MonCore.RUNS);
+  }
+  function llmActivity() {
+    const now = Date.now();
+    return { live: [...llmLive.values()].map((l) => ({ model: l.model, source: l.source, startedAt: l.startedAt, tokens: l.tokens, decodeTps: l.firstAt && now - l.firstAt > 300 && l.tokens > 1 ? MonCore.round1((l.tokens - 1) / ((now - l.firstAt) / 1000)) : null, waitingFirst: !l.firstAt })), runs: llmRuns.slice() };
+  }
   async function llmChat(messages, tools, context, profile, onDelta, signal, model, opts = {}) {
     const c = llmCfg(); if (model) c.model = AI.cleanLlmConfig({ model }).model; // model riêng cho một việc / một vai (S Creator, Thư ký, Thợ)
     const url = c.url; const lim = AI.llmLimits(c, ramGb());
+    const liveId = ++liveSeq; llmLive.set(liveId, { model: c.model, source: String(opts.source || (profile === 'code' ? 'Socin Code' : profile === 'browser' ? 'Trình duyệt' : 'Trò chuyện')).slice(0, 40), startedAt: Date.now(), firstAt: 0, tokens: 0, streamed: !!onDelta });
+    let last = null, done = false;
     try {
       await startOllama();
       const brief = opts.system ? '' : await knowledgeBrief();
@@ -350,18 +363,22 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
       if (onDelta) {
         const r = await doFetch(`${url}/api/chat`, { method: 'POST', body: JSON.stringify({ ...body, stream: true }), signal: sig });
         if (!r.ok) { const d = await r.json().catch(() => ({})); return { ok: false, error: d.error || 'Ollama trả về ' + r.status }; }
-        const acc = AI.ollamaStreamAcc();
-        await readLines(r, (line) => { const t = acc.push(line); if (t) onDelta(t); });
-        return { ok: true, content: AI.fromOllama(acc.message(), names) };
+        const acc = AI.ollamaStreamAcc(); const lv = llmLive.get(liveId);
+        await readLines(r, (line) => {
+          if (lv) { if (!lv.firstAt) lv.firstAt = Date.now(); lv.tokens++; }
+          if (line.includes('"done":true')) { try { last = JSON.parse(line); } catch {} }
+          const t = acc.push(line); if (t) onDelta(t);
+        });
+        done = true; return { ok: true, content: AI.fromOllama(acc.message(), names) };
       }
       const r = await doFetch(`${url}/api/chat`, { method: 'POST', body: JSON.stringify(body), signal: sig });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) return { ok: false, error: d.error || 'Ollama trả về ' + r.status };
-      return { ok: true, content: AI.fromOllama(d.message, names) };
+      last = d; done = true; return { ok: true, content: AI.fromOllama(d.message, names) };
     } catch (e) {
       if (signal && signal.aborted) return { ok: false, aborted: true, error: 'Đã dừng' };
       return { ok: false, error: `Model trên máy chưa chạy được (${e.message}). Mở nút Model để cài Ollama và tải model.` };
-    }
+    } finally { liveEnd(liveId, last, done); }
   }
   /** Tín hiệu huỷ khi người dùng bấm Dừng hoặc quá thời gian (Node cũ chưa có AbortSignal.any thì tự ghép). */
   function anySignal(signal, ms) {
@@ -708,7 +725,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   handler.localBudget = () => ProjCore.budgetForCtx(machine().numCtx);
   /** Chế độ Trên máy, hoặc chưa đăng nhập Socin → ngân sách model trên máy; còn lại AI Socin. */
   handler.budget = () => (llmCfg().mode === 'local' || !socinLink() ? handler.localBudget() : 'large');
-  handler.callTool = callTool; handler.allTools = allTools; handler.toolDefs = () => TOOLS.slice(); handler.setGate = (g) => { gate = g; }; handler.socinOk = socinOk; handler.policies = policies; handler.ask = ask; handler.socinAgent = socinAgent; handler.socinPing = socinPing; handler.socinLinked = () => !!socinLink(); handler.ollamaUrl = ollamaUrl; handler.llmMode = () => llmCfg().mode; handler.machine = machine; handler.llmChat = llmChat; handler.listModels = listModels; handler.llmStatus = llmStatus; handler.register = register; handler.projects = projects; handler.rpc = rpc; handler.mcp = mcp;
+  handler.callTool = callTool; handler.allTools = allTools; handler.toolDefs = () => TOOLS.slice(); handler.setGate = (g) => { gate = g; }; handler.socinOk = socinOk; handler.policies = policies; handler.ask = ask; handler.socinAgent = socinAgent; handler.socinPing = socinPing; handler.socinLinked = () => !!socinLink(); handler.ollamaUrl = ollamaUrl; handler.llmMode = () => llmCfg().mode; handler.machine = machine; handler.llmChat = llmChat; handler.listModels = listModels; handler.llmStatus = llmStatus; handler.llmActivity = llmActivity; handler.register = register; handler.projects = projects; handler.rpc = rpc; handler.mcp = mcp;
   return handler;
 };
 module.exports.PLUGINS_OFFLINE = PLUGINS_OFFLINE;
