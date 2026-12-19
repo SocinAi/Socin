@@ -1,0 +1,71 @@
+# Bộ câu kiểm tra ghi giọng nói (stt/eval.js). Cột: ngôn ngữ, câu đọc (đưa cho máy đọc), chữ chuẩn (để chấm).
+vi	múc không phẩy không một lot vàng cắt lỗ bốn nghìn không trăm tám mươi	múc 0.01 lot vàng cắt lỗ 4080
+vi	bán không phẩy không hai lot vàng chốt lời bốn nghìn một trăm hai mươi	bán 0.02 lot vàng chốt lời 4120
+vi	xả hết vàng	xả hết vàng
+vi	chốt hết lệnh vàng	chốt hết lệnh vàng
+vi	mua một lot bít cắt lỗ chín mươi nghìn	mua 1 lot bít cắt lỗ 90000
+vi	bán không phẩy năm lot ơ rô	bán 0.5 lot ơ rô
+vi	múc vàng giá bốn nghìn không trăm chín mươi lăm	múc vàng giá 4095
+vi	dời cắt lỗ lên bốn nghìn một trăm	dời cắt lỗ lên 4100
+vi	đóng nửa lệnh vàng	đóng nửa lệnh vàng
+vi	mua không phẩy một lot vàng chốt lời bốn nghìn hai trăm	mua 0.1 lot vàng chốt lời 4200
+vi	đặt lệnh chờ mua vàng ở bốn nghìn không trăm năm mươi	đặt lệnh chờ mua vàng ở 4050
+vi	bán khống bít ở chín mươi hai nghìn	bán khống bít ở 92000
+vi	hủy lệnh chờ vàng	hủy lệnh chờ vàng
+vi	cho xem giá vàng	cho xem giá vàng
+vi	giá bít bây giờ bao nhiêu	giá bít bây giờ bao nhiêu
+vi	múc ơ rô không phẩy hai lot	múc ơ rô 0.2 lot
+vi	xả một nửa bít	xả một nửa bít
+vi	chốt lời vàng ở bốn nghìn một trăm năm mươi	chốt lời vàng ở 4150
+vi	cắt lỗ bít tám mươi tám nghìn năm trăm	cắt lỗ bít 88500
+vi	mua vàng không phẩy không năm lot	mua vàng 0.05 lot
+vi	bán vàng hai lot cắt lỗ bốn nghìn hai trăm mười	bán vàng 2 lot cắt lỗ 4210
+vi	dời chốt lời xuống bốn nghìn không trăm bảy mươi	dời chốt lời xuống 4070
+vi	đóng hết lệnh lỗ	đóng hết lệnh lỗ
+vi	đóng hết lệnh lãi	đóng hết lệnh lãi
+vi	múc thêm không phẩy không ba lot vàng	múc thêm 0.03 lot vàng
+vi	xem lệnh đang mở	xem lệnh đang mở
+vi	tài khoản còn bao nhiêu tiền	tài khoản còn bao nhiêu tiền
+vi	vàng đang tăng hay giảm	vàng đang tăng hay giảm
+vi	phân tích vàng khung bốn giờ	phân tích vàng khung 4 giờ
+vi	mua yên nhật không phẩy một lot	mua yên nhật 0.1 lot
+vi	bán bảng anh không phẩy hai lot	bán bảng anh 0.2 lot
+vi	múc dầu một lot cắt lỗ bảy mươi hai	múc dầu 1 lot cắt lỗ 72
+vi	cắt lỗ hòa vốn cho lệnh vàng	cắt lỗ hòa vốn cho lệnh vàng
+vi	đặt dừng lỗ di động hai mươi giá	đặt dừng lỗ di động 20 giá
+vi	bán vàng ba lot	bán vàng 3 lot
+vi	múc vàng rủi ro một phần trăm	múc vàng rủi ro 1%
+vi	mua vàng cắt lỗ năm giá chốt lời mười giá	mua vàng cắt lỗ 5 giá chốt lời 10 giá
+vi	chốt hết bít	chốt hết bít
+vi	xả vàng ngay	xả vàng ngay
+vi	bán ơ rô cắt lỗ một phẩy không chín năm	bán ơ rô cắt lỗ 1.095
+vi	múc vàng khi giá về bốn nghìn	múc vàng khi giá về 4000
+vi	báo tôi khi vàng chạm bốn nghìn một trăm ba mươi	báo tôi khi vàng chạm 4130
+vi	lệnh vàng đang lãi bao nhiêu	lệnh vàng đang lãi bao nhiêu
+vi	đóng lệnh bít số hai	đóng lệnh bít số 2
+vi	mua không phẩy không một lot vàng	mua 0.01 lot vàng
+vi	bán không phẩy không một lot vàng	bán 0.01 lot vàng
+vi	múc vàng mười lot	múc vàng 10 lot
+vi	chốt lời một nửa ở bốn nghìn một trăm mười	chốt lời một nửa ở 4110
+vi	dời cắt lỗ về giá vào	dời cắt lỗ về giá vào
+vi	hôm nay có tin gì ảnh hưởng vàng	hôm nay có tin gì ảnh hưởng vàng
+en	buy zero point zero one lot gold stop loss four thousand eighty	buy 0.01 lot gold stop loss 4080
+en	sell zero point two lots of euro	sell 0.2 lots of euro
+en	close all gold positions	close all gold positions
+en	buy one lot bitcoin take profit ninety five thousand	buy 1 lot bitcoin take profit 95000
+en	move stop loss to break even	move stop loss to break even
+en	what is the gold price now	what is the gold price now
+en	sell gold at four thousand one hundred twenty	sell gold at 4120
+en	cancel pending orders	cancel pending orders
+en	close half of my bitcoin	close half of my bitcoin
+en	buy limit gold at four thousand fifty	buy limit gold at 4050
+en	set take profit at four thousand two hundred	set take profit at 4200
+en	show my open trades	show my open trades
+en	sell zero point five lots of pound	sell 0.5 lots of pound
+en	buy oil one lot stop loss seventy two	buy oil 1 lot stop loss 72
+en	close all losing trades	close all losing trades
+en	how much is my balance	how much is my balance
+en	alert me when gold hits four thousand one hundred thirty	alert me when gold hits 4130
+en	buy gold with one percent risk	buy gold with 1% risk
+en	sell bitcoin at ninety two thousand	sell bitcoin at 92000
+en	analyze gold on the four hour chart	analyze gold on the 4 hour chart

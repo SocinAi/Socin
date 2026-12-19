@@ -28,6 +28,20 @@ function wav(sec) {
   ok(JSON.stringify(STT.cleanResult({ text: ' múc  vàng ', alternatives: ['múc vàng', 'Múc Vàng', 'mua vàng', '', 'a', 'b', 'c', 'd'], confidence: 1.7 })) === JSON.stringify({ text: 'múc vàng', alternatives: ['múc vàng', 'mua vàng', 'a', 'b', 'c'], confidence: 1 }),
     'kết quả: cách tốt nhất đứng đầu, bỏ trùng, tối đa 5, độ tin 0..1');
   ok(JSON.stringify(STT.cleanResult({ text: '', alternatives: ['x'], confidence: 0.4 })) === JSON.stringify({ text: '', alternatives: [], confidence: 0 }), 'không có tiếng nói: text rỗng');
+  {
+    const N = require('./sttnum.js'); const V = N.viNumbers;
+    ok(V('múc không phẩy không một loót vàng cắt lỗ bốn nghìn không trăm tám mươi.') === 'múc 0.01 lot vàng cắt lỗ 4080.', 'số đọc → chữ số, "loót" sau số → lot');
+    ok(V('bán khống bít ở chín mươi hai nghìn') === 'bán khống bít ở 92000' && V('cắt lỗ tám mươi tám nghìn năm trăm') === 'cắt lỗ 88500', 'nghìn, trăm, mươi');
+    ok(V('bán euro cắt lỗ một phẩy không chín năm') === 'bán euro cắt lỗ 1.095' && V('không phẩy năm lút') === '0.5 lot', 'số thập phân đọc từng chữ số');
+    ok(V('bốn nghìn mốt') === '4100' && V('hai trăm mốt') === '210' && V('hai trăm linh năm') === '205' && V('bốn nghìn rưỡi') === '4500' && V('chín mươi lăm') === '95' && V('mười lăm') === '15' && V('bốn không tám không') === '4080', 'cách nói tắt: mốt, linh, rưỡi, lăm, đọc từng chữ số');
+    ok(V('rủi ro một phần trăm') === 'rủi ro 1%' && V('mua một lốt bít') === 'mua 1 lot bít' && V('khung bốn giờ') === 'khung 4 giờ' && V('đóng lệnh số hai.') === 'đóng lệnh số 2.' && V('cắt lỗ năm giá chốt lời mười giá') === 'cắt lỗ 5 giá chốt lời 10 giá', 'một chữ số cạnh đơn vị hay vị trí');
+    ok(V('xả một nửa bít') === 'xả một nửa bít' && V('chốt lời một nửa ở bốn nghìn một trăm mười') === 'chốt lời một nửa ở 4110' && V('năm nay vàng tăng') === 'năm nay vàng tăng' && V('hai lệnh') === 'hai lệnh' && V('không một ai') === 'không một ai' && V('phần trăm lãi') === 'phần trăm lãi' && V('có không') === 'có không', 'giữ nguyên chữ không phải số');
+    ok(V('múc dầu một lúc') === 'múc dầu một lúc' && V('') === '' && V('Bốn nghìn, hai trăm') === '4000, 200', 'dấu câu chia số, chữ hoa');
+    ok(N.enNumbers('sell bitcoin at 92,000 and 1,234,567 or 0.5, 3') === 'sell bitcoin at 92000 and 1234567 or 0.5, 3', 'tiếng Anh: bỏ dấu phẩy ngăn nghìn');
+    const r = STT.cleanResult({ text: 'múc không phẩy không một lốt vàng', alternatives: ['múc không phẩy không một lót vàng', 'múc không phẩy không một lot vàng', 'mút vàng'], confidence: 0.9 });
+    ok(JSON.stringify(r.alternatives) === JSON.stringify(['múc 0.01 lot vàng', 'mút vàng']) && r.text === 'múc 0.01 lot vàng', 'kết quả: đổi số rồi mới bỏ trùng');
+    ok(STT.cleanResult({ text: 'buy at 92,000' }, 'en').text === 'buy at 92000', 'kết quả tiếng Anh');
+  }
   ok(STT.findFfmpeg((p) => p === '/opt/homebrew/bin/ffmpeg') === '/opt/homebrew/bin/ffmpeg' && STT.findFfmpeg(() => false) === 'ffmpeg', 'tìm ffmpeg của Homebrew khi app không có PATH');
   ok(STT.MODEL_RE.test('vinai/PhoWhisper-large') && !STT.MODEL_RE.test('../x') && !STT.MODEL_RE.test('a b/c'), 'tên model Hugging Face');
 }

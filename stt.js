@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
+const { fixNumbers } = require('./sttnum');
 
 const MAX_BYTES = 1024 * 1024; // 1 MB âm thanh gốc
 const MAX_SEC = 30;
@@ -48,9 +49,10 @@ function wavSeconds(buf) {
   return -1;
 }
 
-/** Chuẩn hoá kết quả từ tiến trình Python: chữ tốt nhất đứng đầu, tối đa 5 cách nghe khác nhau, độ tin 0..1. Thuần, để test. */
-function cleanResult(r) {
-  const one = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 1000);
+/** Chuẩn hoá kết quả từ tiến trình Python: chữ tốt nhất đứng đầu, tối đa 5 cách nghe khác nhau, độ tin 0..1,
+ *  số đọc đổi thành chữ số (sttnum.js: PhoWhisper luôn viết "bốn nghìn không trăm tám mươi"). Thuần, để test. */
+function cleanResult(r, language = 'vi') {
+  const one = (s) => fixNumbers(String(s == null ? '' : s).replace(/\s+/g, ' ').trim(), language).slice(0, 1000);
   const text = one(r && r.text);
   const seen = new Set(); const alternatives = [];
   for (const a of [text, ...((r && Array.isArray(r.alternatives)) ? r.alternatives : [])].map(one)) {
@@ -144,7 +146,7 @@ function createStt({ opts, script = path.join(__dirname, 'stt', 'worker.py'), ff
         jobs.set(id, { resolve, reject, timer });
         try { proc.stdin.write(JSON.stringify({ id, wav, language: job.language, prompt: job.prompt }) + '\n'); } catch { clearTimeout(timer); jobs.delete(id); reject(err('Bộ ghi giọng nói đã dừng', 503)); }
       });
-      return { ...cleanResult(r), model: String(r.model || info.model || ''), seconds: Math.round(seconds * 10) / 10, ms: Date.now() - t0 };
+      return { ...cleanResult(r, job.language), model: String(r.model || info.model || ''), seconds: Math.round(seconds * 10) / 10, ms: Date.now() - t0 };
     } finally {
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
     }
