@@ -57,7 +57,7 @@ async function runCode(raw, { call, totalMs = LIMITS.totalMs, cpuMs = LIMITS.cpu
   try {
     return await new Promise((resolve) => {
       const p = spawn(d.cmd, [...d.pre, ...nodeArgs(d.flag, CHILD)], { stdio: ['pipe', 'pipe', 'pipe'], env: childEnv(), windowsHide: true });
-      let over = false, buf = '', err = '', active = 0, chars = 0; const wait = [];
+      let over = false, oom = false, buf = '', err = '', active = 0, chars = 0; const wait = [];
       const end = (r) => { if (over) return; over = true; clearTimeout(timer); try { p.kill('SIGKILL'); } catch {} resolve({ logs: [], ...r, calls }); };
       const timer = setTimeout(() => end({ ok: false, error: `Quá ${Math.round(totalMs / 1000)} giây nên đã dừng` }), totalMs);
       const send = (m) => { if (!over) p.stdin.write(JSON.stringify(m) + '\n'); };
@@ -83,10 +83,10 @@ async function runCode(raw, { call, totalMs = LIMITS.totalMs, cpuMs = LIMITS.cpu
       };
       p.stdout.setEncoding('utf8');
       p.stdout.on('data', (x) => { if (over) return; buf += x; if (buf.length > 8e6) return end({ ok: false, error: 'Kết quả quá lớn' }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); onLine(l); } next(); });
-      p.stderr.on('data', (x) => { err = (err + x).slice(-4000); });
+      p.stderr.on('data', (x) => { err += x; if (/heap out of memory|Allocation failed/i.test(err)) oom = true; err = err.slice(-4000); }); // nhớ ngay: stack trace phía sau có thể dài hơn phần giữ lại
       p.stdin.on('error', () => {});
       p.on('error', (e) => end({ ok: false, error: 'Không mở được hộp cát: ' + e.message }));
-      p.on('close', () => end({ ok: false, error: /heap out of memory|Allocation failed/i.test(err) ? `Mã dùng quá ${LIMITS.memMb} MB bộ nhớ` : 'Hộp cát dừng đột ngột' }));
+      p.on('close', () => end({ ok: false, error: oom ? `Mã dùng quá ${LIMITS.memMb} MB bộ nhớ` : 'Hộp cát dừng đột ngột' }));
       send({ t: 'start', code, cpuMs });
     });
   } finally { running--; }
