@@ -293,6 +293,18 @@ api.listen(0, async () => {
     // PR từ fork bị bỏ qua mặc định
     pulls.alpha.push({ number: 8, title: 'lạ', head: { ref: 'main', sha: sha2.replace(/^./, 'f'), repo: { full_name: 'stranger/alpha' } }, base: { ref: 'main' } });
     pl = (await req('/api/ci/poll', {})).j; ok(pl.queued.length === 0, 'PR từ fork người lạ không chạy (mặc định), không chạy lại commit đã chạy');
+    // chạy tay / chạy lại: PR từ fork luôn bị từ chối (kể cả khi bật forkPRs), không tra được PR cũng từ chối, PR trong repo vẫn chạy
+    const nRuns = () => fs.readdirSync(path.join(WS, 'ci', 'runs')).length;
+    pulls.alpha.push({ number: 9, title: 'fork đã xoá', head: { ref: 'main', sha: sha2, repo: null }, base: { ref: 'main' } });
+    await req('/api/ci/settings', { forkPRs: true });
+    const n0 = nRuns(); let fk;
+    for (const n of [8, 9]) { fk = await req('/api/ci/run', { full: 'lucid/alpha', pr: n }); ok(fk.s === 403 && !fk.j.id && /đến từ fork/.test(fk.j.error), `chạy tay PR #${n} ${n === 8 ? 'từ fork' : 'mất repo nguồn'} → từ chối dù bật forkPRs`); }
+    fk = await req('/api/ci/run', { full: 'lucid/alpha', pr: 99 }); ok(fk.s === 502 && !fk.j.id && /Không kiểm tra được/.test(fk.j.error), 'không tra được PR → không chạy');
+    const own7 = pulls.alpha[0].head.repo; pulls.alpha[0].head.repo = { full_name: 'stranger/alpha' };
+    fk = await req('/api/ci/rerun', { id: rr.id }); ok(fk.s === 403 && !fk.j.id, 'chạy lại lượt PR từ fork → từ chối');
+    pulls.alpha[0].head.repo = own7; ok(nRuns() === n0, 'bị từ chối thì không tạo lượt nào');
+    await req('/api/ci/settings', { forkPRs: false });
+    fk = await req('/api/ci/run', { full: 'lucid/alpha', pr: 7 }); ok(!!fk.j.id && (await waitRun(fk.j.id)).run.state === 'success', 'chạy tay PR trong chính repo vẫn chạy');
 
     // beta: tự nhận npm test, lỗi → failure
     let x = (await req('/api/ci/run', { full: 'lucid/beta' })).j; ok(!!x.id, 'chạy tay repo beta');

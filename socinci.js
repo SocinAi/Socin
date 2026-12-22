@@ -713,6 +713,13 @@ module.exports = function init({ WS, cfg, json, body }) {
   }
   if (settings().enabled && !process.env.SHUB_NO_TIMER) setTimeout(() => poll().finally(schedule), 5000).unref();
 
+  // PR chạy tay hoặc chạy lại phải có nhánh nằm trong chính repo. PR từ fork luôn bị từ chối, kể cả khi bật forkPRs:
+  // lệnh của PR chạy thẳng trên máy này, không có sandbox. Không tra được PR thì cũng không chạy.
+  async function ownPull(full, acct, n) {
+    let p; try { p = (await gh('GET', `/repos/${full}/pulls/${n}`, null, acct)).data; } catch (e) { bad(`Không kiểm tra được nguồn của PR #${n} nên không chạy: ${e.message}`, 502); }
+    if (!p || !p.head || !p.head.repo || p.head.repo.full_name !== full) bad(`PR #${n} đến từ fork: Socin CI không chạy tay mã của người ngoài trên máy này. Hãy đọc kỹ mã, rồi đẩy lên một nhánh của ${full} nếu muốn chạy.`, 403);
+    return p;
+  }
   // lượt chạy tay: tìm commit mới nhất của nhánh/PR
   async function manual(b) {
     const full = String(b.full || ''); if (!FULL.test(full)) bad('Tên repo không hợp lệ');
@@ -720,7 +727,7 @@ module.exports = function init({ WS, cfg, json, body }) {
     if (!repo) bad(`Không thấy repo ${full} trong các tài khoản đã kết nối`, 404);
     if (b.pr) {
       const n = Number(b.pr); if (!Number.isInteger(n) || n < 1) bad('Số PR không hợp lệ');
-      const { data: p } = await gh('GET', `/repos/${repo.full}/pulls/${n}`, null, repo.acct);
+      const p = await ownPull(repo.full, repo.acct, n);
       return enqueue({ full: repo.full, acct: repo.acct, kind: 'pr', ref: p.head.ref, pr: n, title: p.title, base: p.base.ref, sha: p.head.sha, draft: !!p.draft }, 'manual');
     }
     const br = b.branch ? String(b.branch) : repo.branch; if (!/^[\w.\/-]{1,200}$/.test(br)) bad('Tên nhánh không hợp lệ');
@@ -799,6 +806,7 @@ module.exports = function init({ WS, cfg, json, body }) {
       if (route === 'cancel' && req.method === 'POST') { if (!cancel(String(b.id || ''), 'Người dùng bấm dừng')) bad('Lượt này không còn chạy', 404); return json(res, 200, { ok: true }), true; }
       if (route === 'rerun' && req.method === 'POST') {
         const o = runs.get(String(b.id || '')); if (!o) bad('Không thấy lượt chạy', 404);
+        if (o.kind === 'pr') await ownPull(o.full, o.acct, o.pr);
         const r = enqueue({ full: o.full, acct: o.acct, kind: o.kind, ref: o.ref, pr: o.pr, title: o.title, base: o.base, sha: o.sha, before: o.before, draft: o.draft }, 'manual');
         return json(res, 200, { ok: true, id: r.id }), true;
       }
