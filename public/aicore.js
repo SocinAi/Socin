@@ -316,6 +316,12 @@ Quy tắc:
   // Sổ lệnh dài mà có Thư viện (socin_find): model trên máy chỉ nhận lệnh gốc, lệnh đã dùng và vài lệnh gần câu hỏi nhất; còn lại tìm bằng socin_find.
   const LOCAL_ROOT = ['socin_find', 'socin_run', 'socin_code', 'hub_status', 'knowledge_search'];
   const LOCAL_NEAR = 8;
+  /** Nhắc model máy này đang nối máy chủ MCP nào, để hỏi tới chúng thì tìm trong Thư viện trước chứ không tìm trên web. */
+  function mcpLine(servers, tools) {
+    if (!Array.isArray(tools) || !tools.some((t) => t && t.name === 'socin_find')) return '';
+    const on = (Array.isArray(servers) ? servers : []).filter((s) => s && s.enabled).slice(0, 12).map((s) => `${String(s.name || s.id).replace(/\s+/g, ' ').slice(0, 40)} (mcp:${s.id})`);
+    return on.length ? `Công cụ đang nối sẵn trên máy này: ${on.join(', ')}. Khi người dùng hỏi về hoặc nhờ làm việc bằng một công cụ này, gọi socin_find với plugin là mã trong ngoặc để thấy lệnh rồi chạy bằng socin_run. Đừng tìm trên web về nó, đừng đưa mã mẫu thay cho việc làm thật.` : '';
+  }
   function leanTools(tools, messages) {
     if (!tools.some((t) => t.name === 'socin_find') || tools.length <= LOCAL_ROOT.length + LOCAL_FIRST.length + LOCAL_NEAR) return tools;
     const keep = new Set([...LOCAL_ROOT, ...LOCAL_FIRST]); const msgs = Array.isArray(messages) ? messages : [];
@@ -503,6 +509,6 @@ Quy tắc:
     return parts.join('\n').slice(0, LIMITS.contextChars);
   }
 
-  return { LIMITS, SYSTEM, MODES, HINT_KEYS, toolHints, pickTools, textOf, titleFrom, trimHistory, appendUser, imageBlock, toolUseId, allowedBy, visibleIn, leanTools, needsAsk, POLICIES, canAlways, decide, cleanPolicies, cleanGrants, norm, parseArgs, matchApp, localPlan, mentionAgent, runTurn, unwrapRun, capText, RUN_CAP,
+  return { LIMITS, SYSTEM, MODES, HINT_KEYS, toolHints, pickTools, textOf, titleFrom, trimHistory, appendUser, imageBlock, toolUseId, allowedBy, visibleIn, leanTools, mcpLine, needsAsk, POLICIES, canAlways, decide, cleanPolicies, cleanGrants, norm, parseArgs, matchApp, localPlan, mentionAgent, runTurn, unwrapRun, capText, RUN_CAP,
     LOCAL_MODELS, DEFAULT_LOCAL_MODEL, OLLAMA_URL, LOCAL_NUM_CTX, CTX_CHOICES, MACHINE_PROFILES, machineProfile, isLocalUrl, cleanOllamaUrl, llmLimits, cleanLlmConfig, localTools, toOllama, fromOllama, ollamaBody, ollamaStreamAcc, liveVisible, streamPost, cleanChats, cleanProjects, contextText };
 });

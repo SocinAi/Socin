@@ -126,6 +126,11 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   const few = defs.slice(0, 5); ok(AI.leanTools(few, []) === few && AI.leanTools(defs.filter((t) => t.name !== 'socin_find'), []).length === defs.length - 1, 'ít lệnh hoặc không có Thư viện (Socin Code) thì giữ nguyên');
   console.log(`     Ollama: ${JSON.stringify(names({ lean: true })).length} so với ${JSON.stringify(names({})).length} ký tự mô tả lệnh`);
 
+  const find = AI.ollamaBody('m', ask('CIT Voice có sẵn sàng không'), (await ai.allTools(false)).map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema })), '', undefined, { toolsMax: 80, lean: true }).tools.find((t) => t.function.name === 'socin_find').function.description;
+  ok(find.length <= 300 && /CIT Voice 2 \(mcp:voice\)/.test(find), 'mô tả rút ngắn cho model trên máy vẫn còn tên máy chủ MCP');
+  const line = AI.mcpLine([{ id: 'voice', name: 'CIT\nVoice', enabled: true }, { id: 'tat', name: 'Đã tắt', enabled: false }], defs);
+  ok(/CIT Voice \(mcp:voice\)/.test(line) && !/Đã tắt/.test(line) && AI.mcpLine([{ id: 'a', name: 'A', enabled: true }], [{ name: 'web_search' }]) === '' && AI.mcpLine([], defs) === '', 'nhắc máy chủ MCP đang bật, chỉ khi có socin_find');
+
   srv.close(); ai.mcp.closeAll();
   console.log(`\n${pass} đạt, ${fail} lỗi`); fs.rmSync(T, { recursive: true, force: true }); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

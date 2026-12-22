@@ -399,8 +399,8 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
     } else { buf = await r.text(); flush(true); }
   }
 
-  /** Thêm dòng ngày giờ vào đầu ngữ cảnh khi model có lệnh web_search (để model tự nhận ra lúc cần tìm thông tin mới). */
-  const withToday = (ctx, tools) => (Array.isArray(tools) && tools.some((t) => t && t.name === 'web_search') ? WebSearch.todayLine() + (ctx ? '\n\n' + ctx : '') : ctx);
+  /** Thêm dòng ngày giờ vào đầu ngữ cảnh khi model có lệnh web_search (để model tự nhận ra lúc cần tìm thông tin mới), và dòng máy chủ MCP đang nối. */
+  const withToday = (ctx, tools) => [Array.isArray(tools) && tools.some((t) => t && t.name === 'web_search') ? WebSearch.todayLine() : '', AI.mcpLine(mcp.list(), tools), ctx].filter(Boolean).join('\n\n') || ctx;
   /** Một lượt AI Socin (máy chủ chọn Claude/GPT/Gemini theo admin). fallback=true: nên chuyển sang model trên máy.
    *  onDelta: xin máy chủ trả kiểu stream (SSE) và báo từng đoạn chữ; máy chủ Socin cũ trả JSON thì vẫn chạy như trước. */
   async function socinAgent(b, onDelta, signal) {
