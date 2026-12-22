@@ -14,7 +14,7 @@ const MAX_AGE = 365 * 24 * 3600;
 function protectedPath(pathname, method) {
   const p = String(pathname || '');
   if (p === '/api/ai/gateway' || p.startsWith('/api/ai/gateway/')) return true;
-  if (String(method || 'GET').toUpperCase() !== 'GET' && ['/api/ai/mcp/servers', '/api/ai/mcp/toggle', '/api/ai/mcp/remove', '/api/ai/logout'].includes(p)) return true;
+  if (String(method || 'GET').toUpperCase() !== 'GET' && ['/api/ai/mcp/servers', '/api/ai/mcp/toggle', '/api/ai/mcp/share', '/api/ai/mcp/remove', '/api/ai/logout'].includes(p)) return true;
   return false;
 }
 

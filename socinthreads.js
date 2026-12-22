@@ -56,7 +56,7 @@ module.exports = function socinThreads({ WS, json, body, ai, proj, flow, now = (
     await slot(); th.queued = false; persist();
     try {
       if (th.flowRun) return await runFlowTarget(th);
-      const tools = (await ai.allTools(true)).filter((t) => t.plugin !== 'thread' && AI.allowedBy(th.mode, t.access));
+      const tools = (await ai.allTools(true)).filter((t) => t.plugin !== 'thread' && AI.visibleIn(th.mode, t));
       const apiTools = tools.filter((t) => !t.lazy).map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
       const q = `${th.task}\n${AI.textOf(th.messages[th.messages.length - 1] || { content: [] })}`;
       const budget = ai.budget ? ai.budget() : 'large';
@@ -78,7 +78,7 @@ module.exports = function socinThreads({ WS, json, body, ai, proj, flow, now = (
             const d = await waitFor(th, { name, title: `Luồng muốn chạy: ${def.title || name}`, input, paid: def.access === 'paid' });
             if (d !== 'ok') return { text: 'Người dùng đã từ chối lệnh này.', isError: true };
           }
-          return ai.callTool(name, input, { confirmed: true, mode: th.mode, via: 'chat', ctx: { projectId: th.projectId, chatId: th.parentId, threadId: th.id } });
+          return ai.callTool(name, input, { confirmed: true, mode: th.mode, via: 'chat', ctx: { projectId: th.projectId, chatId: th.parentId, threadId: th.id, allow: tools.map((t) => t.name) } });
         },
         onUpdate: (msgs) => { th.messages = msgs.slice(-P.LIMITS.threadMessages); th.updatedAt = now(); persist(); },
         aborted: () => !!th.stop,

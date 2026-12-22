@@ -83,10 +83,10 @@ module.exports = function socinFlow({ WS, json, body, ai, now = () => Date.now()
   async function toolDefs() { return (await ai.allTools(true)).filter((t) => t.plugin !== 'flow' && t.plugin !== 'thread'); }
 
   /** Chạy lệnh trong flow/agent: kiểm quyền theo mode, lệnh lớn thì chờ duyệt. */
-  async function runToolStep(run, step, name, args, mode, who) {
-    const def = (await toolDefs()).find((t) => t.name === name);
+  async function runToolStep(run, step, name, args, mode, who, allow) {
+    const defs = await toolDefs(); const def = defs.find((t) => t.name === name);
     if (!def) return { text: `Không có lệnh "${name}" trên máy này`, isError: true };
-    if (!AI.allowedBy(mode, def.access)) return { text: `${who} đang để quyền "${FC.MODES[mode]}", lệnh ${name} chưa được phép.`, isError: true };
+    if (!AI.visibleIn(mode, def)) return { text: `${who} đang để quyền "${FC.MODES[mode]}", lệnh ${name} chưa được phép.`, isError: true };
     const pol = AI.decide(def, typeof ai.policies === 'function' ? ai.policies() : {});
     if (pol === 'deny') return { text: `Người dùng đã chặn lệnh "${name}".`, isError: true };
     if (pol === 'ask') {
@@ -94,7 +94,7 @@ module.exports = function socinFlow({ WS, json, body, ai, now = () => Date.now()
       if (d !== 'ok') return { text: 'Người dùng đã từ chối lệnh này.', isError: true };
     }
     const call = { name, title: def.title || name, input: args, at: now() }; step.calls = [...(step.calls || []), call]; persistRuns();
-    const r = await ai.callTool(name, args, { confirmed: true, mode, via: 'chat', ctx: { projectId: run.projectId || '' } });
+    const r = await ai.callTool(name, args, { confirmed: true, mode, via: 'chat', ctx: { projectId: run.projectId || '', allow: allow || defs.map((t) => t.name) } });
     call.ok = !r.isError; call.out = String(r.text || '').slice(0, 1500); persistRuns();
     return r;
   }
@@ -129,7 +129,7 @@ module.exports = function socinFlow({ WS, json, body, ai, now = () => Date.now()
           return { text: sub.status === 'done' ? sub.result || '(xong)' : `Flow dừng: ${sub.error || sub.status}`, isError: sub.status !== 'done' };
         }
         if (!tools.some((t) => t.name === name)) return { text: `Lệnh ${name} không nằm trong danh sách được phép của agent`, isError: true };
-        return runToolStep(run, step, name, input, agent.mode, 'Agent ' + agent.name);
+        return runToolStep(run, step, name, input, agent.mode, 'Agent ' + agent.name, tools.map((t) => t.name));
       },
       onUpdate: () => {},
       aborted: () => run.stop,

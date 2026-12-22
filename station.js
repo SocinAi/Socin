@@ -190,7 +190,7 @@ module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchIm
 
   async function chatPlan(cmd, S, sid, c) {
     const mode = capMode(cmd.mode, c.maxMode);
-    const all = (await ai.allTools(true)).filter((t) => AI.allowedBy(mode, t.access));
+    const all = (await ai.allTools(true)).filter((t) => AI.visibleIn(mode, t));
     const apiTools = all.filter((t) => !t.lazy).map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
     const project = cmd.project ? (ai.projects() || []).find((p) => p.id === cmd.project) : null;
     const context = [AI.contextText({ now: new Date().toLocaleString('vi-VN'), project }),

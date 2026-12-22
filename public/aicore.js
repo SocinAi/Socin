@@ -76,6 +76,8 @@ Quy tắc:
     return { readOnlyHint: ro, destructiveHint: !ro && def.access !== 'edit', idempotentHint: ro, openWorldHint: !ro };
   }
   function allowedBy(mode, access) { return access === 'read' || (access === 'edit' ? mode !== 'read' : mode === 'full' || mode === 'edit'); }
+  /** Lệnh có đưa cho model không. Lệnh "inner" (socin_run, socin_code) chỉ là vỏ: quyền tính theo từng lệnh bên trong nên mức nào cũng thấy. */
+  const visibleIn = (mode, def) => !!def && (def.inner === true || allowedBy(mode, def.access));
   const needsAsk = (access) => access === 'files' || access === 'paid';
   // Duyệt quyền theo từng lệnh (học ý tưởng từ LibreChat, mã tự viết): người dùng đặt cho mỗi lệnh "Hỏi mỗi lần" (mặc định),
   // "Luôn cho phép" (lưu lâu dài) hoặc "Chặn"; trong một cuộc trò chuyện có thể "Cho phép trong cuộc này" (grants của chat).
@@ -311,6 +313,19 @@ Quy tắc:
   }
   /** Model nhỏ: giữ tối đa 40 lệnh (lệnh Socin Studio trước), mô tả rút ngắn. Máy lớn cho nhiều hơn (hồ sơ máy). */
   const LOCAL_FIRST = ['web_search', 'web_read']; // model nhỏ luôn có lệnh tìm web, dù sổ lệnh dài hơn giới hạn
+  // Sổ lệnh dài mà có Thư viện (socin_find): model trên máy chỉ nhận lệnh gốc, lệnh đã dùng và vài lệnh gần câu hỏi nhất; còn lại tìm bằng socin_find.
+  const LOCAL_ROOT = ['socin_find', 'socin_run', 'socin_code', 'hub_status', 'knowledge_search'];
+  const LOCAL_NEAR = 8;
+  function leanTools(tools, messages) {
+    if (!tools.some((t) => t.name === 'socin_find') || tools.length <= LOCAL_ROOT.length + LOCAL_FIRST.length + LOCAL_NEAR) return tools;
+    const keep = new Set([...LOCAL_ROOT, ...LOCAL_FIRST]); const msgs = Array.isArray(messages) ? messages : [];
+    for (const m of msgs) for (const c of Array.isArray(m && m.content) ? m.content : []) if (c && c.type === 'tool_use' && c.name) keep.add(c.name);
+    const last = [...msgs].reverse().find((m) => m && m.role === 'user' && textOf(m));
+    const words = [...new Set(norm(last ? textOf(last) : '').split(/[^a-z0-9]+/).filter((w) => w.length > 1))];
+    tools.map((t, i) => { const nm = new Set(norm(t.name).split('_')); const hay = new Set(norm(t.name + ' ' + (t.title || '') + ' ' + (t.description || '')).split(/[^a-z0-9]+/)); return { t, i, s: words.reduce((n, w) => n + (nm.has(w) ? 3 : 0) + (hay.has(w) ? 1 : 0), 0) }; })
+      .filter((x) => x.s > 0 && !keep.has(x.t.name)).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, LOCAL_NEAR).forEach((x) => keep.add(x.t.name));
+    return tools.filter((t) => keep.has(t.name));
+  }
   function localTools(tools, max = 40) {
     const first = LOCAL_FIRST.map((n) => tools.find((t) => t.name === n)).filter(Boolean);
     const core = tools.filter((t) => !/^mcp_/.test(t.name) && !LOCAL_FIRST.includes(t.name));
@@ -421,14 +436,14 @@ Quy tắc:
   }
 
   /** system: lời nhắc hệ thống khác (Socin Code); mặc định trợ lý Socin AI. */
-  /** opts: { numCtx, toolsMax, maxMessages } (máy lớn: ngữ cảnh 64K, nhiều lệnh hơn, giữ nhiều tin hơn). */
+  /** opts: { numCtx, toolsMax, maxMessages, lean } (lean: chỉ gửi lệnh gốc + lệnh gần câu hỏi; máy lớn: ngữ cảnh 64K, nhiều lệnh hơn, giữ nhiều tin hơn). */
   function ollamaBody(model, messages, tools, context, system, opts = {}) {
     const numCtx = Number(opts.numCtx) || LOCAL_NUM_CTX;
     return {
       model, stream: false, think: false, keep_alive: '10m',
       options: { num_ctx: numCtx, temperature: 0.2 },
       messages: toOllama(messages, context, opts.maxMessages || (system ? (numCtx >= 65536 ? 60 : 30) : 24), system || SYSTEM),
-      tools: localTools(tools, opts.toolsMax || 40).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })),
+      tools: localTools(opts.lean ? leanTools(tools, messages) : tools, opts.toolsMax || 40).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })),
     };
   }
 
@@ -488,6 +503,6 @@ Quy tắc:
     return parts.join('\n').slice(0, LIMITS.contextChars);
   }
 
-  return { LIMITS, SYSTEM, MODES, HINT_KEYS, toolHints, pickTools, textOf, titleFrom, trimHistory, appendUser, imageBlock, toolUseId, allowedBy, needsAsk, POLICIES, canAlways, decide, cleanPolicies, cleanGrants, norm, parseArgs, matchApp, localPlan, mentionAgent, runTurn, unwrapRun, capText, RUN_CAP,
+  return { LIMITS, SYSTEM, MODES, HINT_KEYS, toolHints, pickTools, textOf, titleFrom, trimHistory, appendUser, imageBlock, toolUseId, allowedBy, visibleIn, leanTools, needsAsk, POLICIES, canAlways, decide, cleanPolicies, cleanGrants, norm, parseArgs, matchApp, localPlan, mentionAgent, runTurn, unwrapRun, capText, RUN_CAP,
     LOCAL_MODELS, DEFAULT_LOCAL_MODEL, OLLAMA_URL, LOCAL_NUM_CTX, CTX_CHOICES, MACHINE_PROFILES, machineProfile, isLocalUrl, cleanOllamaUrl, llmLimits, cleanLlmConfig, localTools, toOllama, fromOllama, ollamaBody, ollamaStreamAcc, liveVisible, streamPost, cleanChats, cleanProjects, contextText };
 });
