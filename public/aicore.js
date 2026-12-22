@@ -324,7 +324,7 @@ Quy tắc:
     const have = new Set(tools.map((t) => t.name)); const set = (s) => new Set(norm(s).split(/[^a-z0-9]+/));
     const hits = (Array.isArray(defs) ? defs : []).filter((d) => d && d.lazy && !have.has(d.name)).map((d, i) => { const nm = set(d.name.replace(/_/g, ' ')), ti = set(d.title || ''), de = set(d.description || ''); return { d, i, s: words.reduce((n, w) => n + (nm.has(w) ? 3 : 0) + (ti.has(w) ? 1 : 0) + (de.has(w) ? 1 : 0), 0) }; })
       .filter((x) => x.s >= 3).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, max);
-    return hits.length ? 'Lệnh trong Thư viện trên máy gần với câu hỏi này (xem tham số bằng socin_find, chạy bằng socin_run; không liên quan thì bỏ qua): ' + hits.map(({ d }) => `${d.name}: ${String(d.description || d.title || '').replace(/\s+/g, ' ').slice(0, 90)}`).join('; ') + '.' : '';
+    return hits.length ? 'Lệnh có sẵn trên máy này, gần với câu hỏi (xem đủ tham số và trường trả về bằng socin_find rồi chạy bằng socin_run hoặc trong socin_code; đừng tìm web về tên lệnh; không liên quan thì bỏ qua): ' + hits.map(({ d }) => `${d.name}: ${String(d.description || d.title || '').replace(/\s+/g, ' ').slice(0, 160)}`).join('; ') + '.' : '';
   }
   /** Nhắc model máy này đang nối máy chủ MCP nào, để hỏi tới chúng thì tìm trong Thư viện trước chứ không tìm trên web. */
   function mcpLine(servers, tools) {

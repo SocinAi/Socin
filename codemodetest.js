@@ -61,7 +61,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   const servers = (extra = {}) => fs.writeFileSync(path.join(DIR, 'mcp-servers.json'), JSON.stringify([{ id: 'sdraw', pluginId: 'sdraw', name: 'S Draw', kind: 'mcp-http', url: 'auto', enabled: false, builtin: true }, { id: 'voice', name: 'CIT Voice', kind: 'mcp-http', url: `http://127.0.0.1:${srv.address().port}/mcp`, enabled: true, ...extra }, { id: 'minh', name: 'Chính mình', kind: 'mcp-http', url: `http://127.0.0.1:${PORT0}/mcp`, enabled: true }]));
   servers();
   const json = (res, code, obj) => { res.code = code; res.body = obj; }; const body = async (q) => q.data || {};
-  const ai = require('./socinai')({ WS, cfg: { port: PORT0 }, json, body, ROOT: __dirname });
+  const cfgT = { port: PORT0 }; const ai = require('./socinai')({ WS, cfg: cfgT, json, body, ROOT: __dirname });
   const done = [];
   const mk = (name, access, extra = {}) => ({ name, title: name, access, plugin: 'shub', description: 'Lệnh thử ' + name, inputSchema: { type: 'object', properties: {} }, async run(a) { done.push(name); return JSON.stringify({ name, ...a }); }, ...extra });
   ai.register([mk('thu_xem', 'read'), mk('thu_sua', 'edit'), mk('thu_gui', 'files', { noAlways: true }), mk('thu_lon', 'files'), mk('thu_tien', 'paid'), mk('thu_kin', 'read', { gateway: false })]);
@@ -130,7 +130,12 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   const find = AI.ollamaBody('m', ask('CIT Voice có sẵn sàng không'), (await ai.allTools(false)).map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema })), '', undefined, { toolsMax: 80, lean: true }).tools.find((t) => t.function.name === 'socin_find').function.description;
   ok(find.length <= 300 && /CIT Voice 2 \(mcp:voice\)/.test(find), 'mô tả rút ngắn cho model trên máy vẫn còn tên máy chủ MCP');
   const ci = JSON.parse((await ai.callTool('socin_find', { q: 'ci_status trạng thái ci' }, { mode: 'edit' })).text).find((t) => t.name === 'ci_status');
-  ok(/failure, error = đỏ/.test(ci.description) && /runs: \[\{ id, repo/.test(ci.description), 'socin_find cắt 240 ký tự vẫn đủ giá trị state và tên trường của ci_status (Qwen từng lọc nhầm "failed")');
+  ok(/failed = các lượt đỏ/.test(ci.description.slice(0, 90)) && /failure \| error/.test(ci.description.slice(0, 160)) && /failed: \[\{ id, repo/.test(ci.description), 'socin_find cắt 240 ký tự vẫn đủ giá trị state và tên trường của ci_status (Qwen từng lọc nhầm "failed")');
+  const row = (id, state) => ({ id, full: 'a/' + id, kind: 'push', ref: 'main', sha: '1234567890', state, description: 'd' });
+  const hubSrv = http.createServer((q, s) => { s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ enabled: true, repos: [], runs: [row('x1', 'failure'), row('x2', 'success'), row('x3', 'error'), row('x4', 'running')] })); });
+  await new Promise((r) => hubSrv.listen(0, '127.0.0.1', r)); cfgT.port = hubSrv.address().port;
+  const st = JSON.parse((await ai.callTool('ci_status', {}, { mode: 'read' })).text); hubSrv.close(); cfgT.port = PORT0;
+  ok(st.failed.map((x) => x.repo).join() === 'a/x1,a/x3' && st.runs.length === 4, 'ci_status trả sẵn danh sách lượt đỏ (failure, error)');
   const byFind = await run('await socin.find("xem ci"); await socin.find({ q: "x", plugin: "p" }); return 1', { call: async (n, a) => { seenFind.push([n, a]); return { text: '[]' }; } });
   ok(byFind.ok && JSON.stringify(seenFind) === '[["socin_find",{"q":"xem ci"}],["socin_find",{"q":"x","plugin":"p"}]]', 'socin.find("…") trong mã là socin_find');
   const lazy = [{ name: 'ci_status', title: 'Socin CI', description: 'Socin CI: 10 lượt chạy gần nhất', lazy: true }, { name: 'vps_status', title: 'S VPS', description: 'máy chủ', lazy: true }, { name: 'ci_run', title: 'Chạy', description: 'x' }];
