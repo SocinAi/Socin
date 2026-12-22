@@ -316,6 +316,16 @@ Quy tắc:
   // Sổ lệnh dài mà có Thư viện (socin_find): model trên máy chỉ nhận lệnh gốc, lệnh đã dùng và vài lệnh gần câu hỏi nhất; còn lại tìm bằng socin_find.
   const LOCAL_ROOT = ['socin_find', 'socin_run', 'socin_code', 'hub_status', 'knowledge_search'];
   const LOCAL_NEAR = 8;
+  /** Lệnh đang cất trong Thư viện mà gần câu hỏi nhất (tên + mô tả ngắn), để model trên máy không tưởng là máy không có lệnh đó. Quyền vẫn kiểm khi gọi socin_run. */
+  function libraryLine(defs, tools, messages, max = 4) {
+    if (!Array.isArray(tools) || !tools.some((t) => t && t.name === 'socin_find')) return '';
+    const last = [...(Array.isArray(messages) ? messages : [])].reverse().find((m) => m && m.role === 'user' && textOf(m));
+    const words = [...new Set(norm(last ? textOf(last) : '').split(/[^a-z0-9]+/).filter((w) => w.length > 1))]; if (!words.length) return '';
+    const have = new Set(tools.map((t) => t.name)); const set = (s) => new Set(norm(s).split(/[^a-z0-9]+/));
+    const hits = (Array.isArray(defs) ? defs : []).filter((d) => d && d.lazy && !have.has(d.name)).map((d, i) => { const nm = set(d.name.replace(/_/g, ' ')), ti = set(d.title || ''), de = set(d.description || ''); return { d, i, s: words.reduce((n, w) => n + (nm.has(w) ? 3 : 0) + (ti.has(w) ? 1 : 0) + (de.has(w) ? 1 : 0), 0) }; })
+      .filter((x) => x.s >= 3).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, max);
+    return hits.length ? 'Lệnh trong Thư viện trên máy gần với câu hỏi này (xem tham số bằng socin_find, chạy bằng socin_run; không liên quan thì bỏ qua): ' + hits.map(({ d }) => `${d.name}: ${String(d.description || d.title || '').replace(/\s+/g, ' ').slice(0, 90)}`).join('; ') + '.' : '';
+  }
   /** Nhắc model máy này đang nối máy chủ MCP nào, để hỏi tới chúng thì tìm trong Thư viện trước chứ không tìm trên web. */
   function mcpLine(servers, tools) {
     if (!Array.isArray(tools) || !tools.some((t) => t && t.name === 'socin_find')) return '';
@@ -509,6 +519,6 @@ Quy tắc:
     return parts.join('\n').slice(0, LIMITS.contextChars);
   }
 
-  return { LIMITS, SYSTEM, MODES, HINT_KEYS, toolHints, pickTools, textOf, titleFrom, trimHistory, appendUser, imageBlock, toolUseId, allowedBy, visibleIn, leanTools, mcpLine, needsAsk, POLICIES, canAlways, decide, cleanPolicies, cleanGrants, norm, parseArgs, matchApp, localPlan, mentionAgent, runTurn, unwrapRun, capText, RUN_CAP,
+  return { LIMITS, SYSTEM, MODES, HINT_KEYS, toolHints, pickTools, textOf, titleFrom, trimHistory, appendUser, imageBlock, toolUseId, allowedBy, visibleIn, leanTools, mcpLine, libraryLine, needsAsk, POLICIES, canAlways, decide, cleanPolicies, cleanGrants, norm, parseArgs, matchApp, localPlan, mentionAgent, runTurn, unwrapRun, capText, RUN_CAP,
     LOCAL_MODELS, DEFAULT_LOCAL_MODEL, OLLAMA_URL, LOCAL_NUM_CTX, CTX_CHOICES, MACHINE_PROFILES, machineProfile, isLocalUrl, cleanOllamaUrl, llmLimits, cleanLlmConfig, localTools, toOllama, fromOllama, ollamaBody, ollamaStreamAcc, liveVisible, streamPost, cleanChats, cleanProjects, contextText };
 });

@@ -24,7 +24,7 @@ const BOOT = `(() => {
   const show = (v) => { if (typeof v === 'string') return v; if (v instanceof Error) return v.name + ': ' + v.message; try { const s = stringify(v); return s === undefined ? String(v) : s; } catch { return String(v); } };
   const call = (name, args) => new Promise((ok, no) => { const id = ++n; const text = stringify({ id, name: String(name), args: args === undefined || args === null ? {} : args }); waits.set(id, { ok, no }); queue.push(text); });
   const log = (...a) => { const s = a.map(show).join(' '); if (size < 20000) { logs.push(s.slice(0, 2000)); size += s.length; } };
-  const socin = new Proxy(Object.freeze({ call }), { get: (t, k) => (k === 'call' ? call : typeof k === 'string' && k !== 'then' ? (args) => call(k, args) : undefined) });
+  const socin = new Proxy(Object.freeze({ call }), { get: (t, k) => (k === 'call' ? call : k === 'find' ? (a) => call('socin_find', typeof a === 'string' ? { q: a } : a) : typeof k === 'string' && k !== 'then' ? (args) => call(k, args) : undefined) });
   const fix = (k, v) => Object.defineProperty(globalThis, k, { value: v, writable: false, configurable: false, enumerable: false });
   fix('socin', socin); fix('console', Object.freeze({ log, info: log, warn: log, error: log, debug: log }));
   fix('__start', (fn) => { fn().then((v) => { done = { ok: true, value: v === undefined ? null : show(v), empty: v === undefined }; }, (e) => { done = { ok: false, error: show(e) }; }); });

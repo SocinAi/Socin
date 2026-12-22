@@ -356,7 +356,8 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
     try {
       await startOllama();
       const brief = opts.system ? '' : await knowledgeBrief();
-      const ctx = opts.system ? [context || ''].filter(Boolean).join('\n\n') : withToday([brief ? 'Luật cốt lõi của Socin (phải theo):\n' + brief : '', context || ''].filter(Boolean).join('\n\n'), tools);
+      const near = opts.system || profile ? '' : AI.libraryLine(await allTools(false), tools, messages); // đặt cuối ngữ cảnh vì đổi theo từng câu hỏi
+      const ctx = opts.system ? [context || ''].filter(Boolean).join('\n\n') : withToday([brief ? 'Luật cốt lõi của Socin (phải theo):\n' + brief : '', context || '', near].filter(Boolean).join('\n\n'), tools);
       const body = AI.ollamaBody(c.model, messages, tools, ctx, opts.system || (profile === 'code' ? CodeCore.CODE_SYSTEM : profile === 'browser' ? BROWSER_SYSTEM : undefined), { numCtx: lim.numCtx, toolsMax: lim.toolsMax, lean: !c.toolsMax });
       const names = new Set(body.tools.map((t) => t.function.name));
       // model lớn (30B–80B) nạp lần đầu có thể mất cả phút

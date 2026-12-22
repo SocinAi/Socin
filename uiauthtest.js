@@ -27,4 +27,5 @@ try {
   fs.writeFileSync(cfg, JSON.stringify({ workspace: path.join(T, 'khong-co') }));
   ok(spawnSync(process.execPath, [path.join(__dirname, 'uiauth.js'), 'url', '4790'], { env: { ...process.env, SHUB_CONFIG: cfg }, encoding: 'utf8' }).stdout === 'http://127.0.0.1:4790/', 'chưa có mã: địa chỉ thường');
 } finally { fs.rmSync(T, { recursive: true, force: true }); }
+ok(U.launchText(4777, 'ma-bi-mat', true).includes('?k=ma-bi-mat') && U.launchText(4777, 'ma-bi-mat', undefined) === '', 'chỉ in mã ra cửa sổ lệnh, không in vào tệp log');
 console.log(`\nuiauth: ${pass} đạt, ${fail} lỗi`); process.exit(fail ? 1 : 0);

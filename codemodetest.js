@@ -53,7 +53,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
 
   // ---------- sổ lệnh + máy chủ MCP giả ----------
   const hits = []; const PORT0 = 45991;
-  const srv = http.createServer((q, s) => { let b = ''; q.on('data', (x) => (b += x)); q.on('end', () => { const m = JSON.parse(b); if (m.id === undefined) return s.writeHead(202).end(); hits.push(m); const out = (result) => { s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result })); };
+  const srv = http.createServer((q, s) => { let b = ''; q.on('data', (x) => (b += x)); q.on('end', () => { let m; try { m = JSON.parse(b); } catch { return s.writeHead(400).end(); } if (m.id === undefined) return s.writeHead(202).end(); hits.push(m); const out = (result) => { s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result })); };
     if (m.method === 'tools/list') return out({ tools: [{ name: 'doc_giong', description: 'Đọc văn bản bằng giọng tiếng Việt', inputSchema: { type: 'object', properties: { text: { type: 'string' } } }, annotations: { readOnlyHint: true } }, { name: 'xoa_giong', description: 'Xoá giọng', inputSchema: { type: 'object' }, annotations: { destructiveHint: true } }] });
     if (m.method === 'tools/call') return out({ content: [{ type: 'text', text: JSON.stringify({ file: m.params.name + '.wav' }) }] }); out({}); }); });
   await new Promise((x) => srv.listen(0, '127.0.0.1', x));
@@ -126,10 +126,16 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   const few = defs.slice(0, 5); ok(AI.leanTools(few, []) === few && AI.leanTools(defs.filter((t) => t.name !== 'socin_find'), []).length === defs.length - 1, 'ít lệnh hoặc không có Thư viện (Socin Code) thì giữ nguyên');
   console.log(`     Ollama: ${JSON.stringify(names({ lean: true })).length} so với ${JSON.stringify(names({})).length} ký tự mô tả lệnh`);
 
+  const seenFind = [];
   const find = AI.ollamaBody('m', ask('CIT Voice có sẵn sàng không'), (await ai.allTools(false)).map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema })), '', undefined, { toolsMax: 80, lean: true }).tools.find((t) => t.function.name === 'socin_find').function.description;
   ok(find.length <= 300 && /CIT Voice 2 \(mcp:voice\)/.test(find), 'mô tả rút ngắn cho model trên máy vẫn còn tên máy chủ MCP');
   const ci = JSON.parse((await ai.callTool('socin_find', { q: 'ci_status trạng thái ci' }, { mode: 'edit' })).text).find((t) => t.name === 'ci_status');
   ok(/failure, error = đỏ/.test(ci.description) && /runs: \[\{ id, repo/.test(ci.description), 'socin_find cắt 240 ký tự vẫn đủ giá trị state và tên trường của ci_status (Qwen từng lọc nhầm "failed")');
+  const byFind = await run('await socin.find("xem ci"); await socin.find({ q: "x", plugin: "p" }); return 1', { call: async (n, a) => { seenFind.push([n, a]); return { text: '[]' }; } });
+  ok(byFind.ok && JSON.stringify(seenFind) === '[["socin_find",{"q":"xem ci"}],["socin_find",{"q":"x","plugin":"p"}]]', 'socin.find("…") trong mã là socin_find');
+  const lazy = [{ name: 'ci_status', title: 'Socin CI', description: 'Socin CI: 10 lượt chạy gần nhất', lazy: true }, { name: 'vps_status', title: 'S VPS', description: 'máy chủ', lazy: true }, { name: 'ci_run', title: 'Chạy', description: 'x' }];
+  const lib = AI.libraryLine(lazy, defs, ask('Repo nào có lượt CI gần nhất bị đỏ?'));
+  ok(/ci_status/.test(lib) && !/vps_status|ci_run/.test(lib) && AI.libraryLine(lazy, defs, ask('xin chào')) === '' && AI.libraryLine(lazy, [{ name: 'x' }], ask('CI')) === '', 'kể lệnh đang cất trong Thư viện gần câu hỏi, không liên quan thì không kể');
   const line = AI.mcpLine([{ id: 'voice', name: 'CIT\nVoice', enabled: true }, { id: 'tat', name: 'Đã tắt', enabled: false }], defs);
   ok(/CIT Voice \(mcp:voice\)/.test(line) && !/Đã tắt/.test(line) && AI.mcpLine([{ id: 'a', name: 'A', enabled: true }], [{ name: 'web_search' }]) === '' && AI.mcpLine([], defs) === '', 'nhắc máy chủ MCP đang bật, chỉ khi có socin_find');
 
