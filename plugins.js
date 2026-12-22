@@ -94,7 +94,8 @@ module.exports = function socinPlugins({ WS, ROOT, json, body, ai, now = () => D
   };
   ai.register([
     { name: 'socin_find', title: 'Tìm lệnh trong thư viện', access: 'read', annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, plugin: 'studio', root: true,
-      get description() { return `Tìm lệnh trong Thư viện Socin theo việc cần làm, trả tên lệnh, mô tả và tham số để gọi bằng socin_run. Plugin có trong thư viện: ${summary() || 'chưa có'}. ${mcpNames() ? `Máy chủ MCP: ${mcpNames()}. ` : ''}Lệnh của plugin không nằm sẵn trong danh sách, hãy tìm ở đây trước khi nói là không làm được.`; },
+      // tên máy chủ MCP đứng trước: model trên máy chỉ nhận 300 ký tự đầu của mô tả (aicore localTools)
+      get description() { return `Tìm lệnh trong Thư viện Socin theo việc cần làm, trả tên lệnh, mô tả và tham số để gọi bằng socin_run. ${mcpNames() ? `Máy chủ MCP: ${mcpNames()}. ` : ''}Plugin có trong thư viện: ${summary() || 'chưa có'}. Lệnh của plugin không nằm sẵn trong danh sách, hãy tìm ở đây trước khi nói là không làm được.`; },
       inputSchema: { type: 'object', properties: { q: { type: 'string', description: 'việc cần làm, ví dụ "xem log vps", "chạy test repo"' }, plugin: { type: 'string', description: 'tuỳ chọn: chỉ tìm trong một plugin (id) hoặc máy chủ MCP (mcp:id)' } } },
       async run(a, ctx = {}) {
         const o = off(); const defs = await usable(ctx, { wait: 5000 });
@@ -118,7 +119,7 @@ module.exports = function socinPlugins({ WS, ROOT, json, body, ai, now = () => D
         return { ...r, text: AI.capText(r.text, w.offset) };
       } },
     { name: 'socin_code', title: 'Chạy mã gọi nhiều lệnh', access: 'edit', inner: true, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, plugin: 'studio', root: true,
-      description: 'Chạy một đoạn JavaScript ngắn trong hộp cát để gọi nhiều lệnh Socin nối nhau, lọc và gộp dữ liệu, rồi chỉ trả kết quả cuối (đỡ token hơn gọi từng lệnh). Trong mã: const r = await socin.ten_lenh({tham_so}) (hoặc socin.call("ten-lenh", {...})), kết quả JSON đã được parse, còn lại là chuỗi; lệnh lỗi thì throw; Promise.all chạy song song; kết thúc bằng return giá trị gọn. Tên lệnh và tham số lấy từ socin_find. Không có mạng, tệp, import, setTimeout. Lệnh cần hỏi người dùng (gửi, xoá, triển khai, tốn phí) không chạy trong này: gọi riêng bằng socin_run. Ví dụ: const s = await socin.ci_status({}); return s.filter(x => x.state !== "success").map(x => x.repo);',
+      description: 'Chạy một đoạn JavaScript ngắn trong hộp cát để gọi nhiều lệnh Socin nối nhau, lọc và gộp dữ liệu, rồi chỉ trả kết quả cuối (đỡ token hơn gọi từng lệnh). Trong mã: const r = await socin.ten_lenh({tham_so}) (hoặc socin.call("ten-lenh", {...})), kết quả JSON đã được parse, còn lại là chuỗi; lệnh lỗi thì throw; Promise.all chạy song song; kết thúc bằng return giá trị gọn. Tên lệnh và tham số lấy từ socin_find (trong mã: socin.find("việc cần làm")). Không có mạng, tệp, import, setTimeout. Lệnh cần hỏi người dùng (gửi, xoá, triển khai, tốn phí) không chạy trong này: gọi riêng bằng socin_run. Chưa rõ lệnh trả trường nào thì return thử một mẫu trước, đừng đoán. Ví dụ: const s = await socin.ci_status({}); return s.failed.map(x => x.repo + ": " + x.description);',
       inputSchema: { type: 'object', properties: { code: { type: 'string', description: 'thân hàm async JavaScript, kết thúc bằng return' } }, required: ['code'] },
       async run(a, ctx) {
         const extra = {}; const policies = ai.policies();

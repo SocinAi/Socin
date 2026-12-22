@@ -531,7 +531,7 @@ function listen(port, tries) {
     cfg.port = port;
     aiHandle.onListen(port);
     // In địa chỉ có mã giao diện (uiauth.js) để mở trang quản lý được cổng MCP
-    console.log(`\nSocin Studio chạy tại http://127.0.0.1:${port}\nMở giao diện (có mã quản lý cổng MCP): http://127.0.0.1:${port}/?k=${UI_KEY}\nWorkspace: ${WS}\n(Giữ cửa sổ này mở. Nhấn Ctrl+C để tắt.)`);
+    console.log(`\nSocin Studio chạy tại http://127.0.0.1:${port}${UiAuth.launchText(port, UI_KEY, process.stdout.isTTY)}\nWorkspace: ${WS}\n(Giữ cửa sổ này mở. Nhấn Ctrl+C để tắt.)`);
   });
 }
 listen(cfg.port, 10);

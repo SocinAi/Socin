@@ -61,9 +61,12 @@ function fromLaunchUrl(u, key) {
   return u.pathname + (s ? '?' + s : '');
 }
 
+/** Dòng in lúc khởi động: chỉ in mã khi chạy tay trong cửa sổ lệnh. Đầu ra đi vào tệp log (dịch vụ nền, app desktop) thì không in, vì chương trình khác đọc log là có mã. */
+function launchText(port, key, tty) { return tty ? `\nMở giao diện (có mã quản lý cổng MCP): http://127.0.0.1:${port}/?k=${key}` : ''; }
+
 const NEED = 'Cần mở Socin Studio bằng start.command hoặc địa chỉ có ?k= mà server in ra mới quản lý được cổng MCP và máy chủ MCP.';
 
-module.exports = { COOKIE, HEADER, protectedPath, keyFile, loadKey, cookieOf, authorized, setCookie, fromLaunchUrl, NEED };
+module.exports = { COOKIE, HEADER, protectedPath, keyFile, loadKey, cookieOf, authorized, setCookie, fromLaunchUrl, launchText, NEED };
 
 // Dòng lệnh cho start.command / start-windows.cmd: `node uiauth.js url <cổng>` in địa chỉ mở giao diện kèm mã (chưa có mã thì in địa chỉ thường).
 if (require.main === module && process.argv[2] === 'url') {

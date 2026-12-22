@@ -316,6 +316,22 @@ Quy tắc:
   // Sổ lệnh dài mà có Thư viện (socin_find): model trên máy chỉ nhận lệnh gốc, lệnh đã dùng và vài lệnh gần câu hỏi nhất; còn lại tìm bằng socin_find.
   const LOCAL_ROOT = ['socin_find', 'socin_run', 'socin_code', 'hub_status', 'knowledge_search'];
   const LOCAL_NEAR = 8;
+  /** Lệnh đang cất trong Thư viện mà gần câu hỏi nhất (tên + mô tả ngắn), để model trên máy không tưởng là máy không có lệnh đó. Quyền vẫn kiểm khi gọi socin_run. */
+  function libraryLine(defs, tools, messages, max = 4) {
+    if (!Array.isArray(tools) || !tools.some((t) => t && t.name === 'socin_find')) return '';
+    const last = [...(Array.isArray(messages) ? messages : [])].reverse().find((m) => m && m.role === 'user' && textOf(m));
+    const words = [...new Set(norm(last ? textOf(last) : '').split(/[^a-z0-9]+/).filter((w) => w.length > 1))]; if (!words.length) return '';
+    const have = new Set(tools.map((t) => t.name)); const set = (s) => new Set(norm(s).split(/[^a-z0-9]+/));
+    const hits = (Array.isArray(defs) ? defs : []).filter((d) => d && d.lazy && !have.has(d.name)).map((d, i) => { const nm = set(d.name.replace(/_/g, ' ')), ti = set(d.title || ''), de = set(d.description || ''); return { d, i, s: words.reduce((n, w) => n + (nm.has(w) ? 3 : 0) + (ti.has(w) ? 1 : 0) + (de.has(w) ? 1 : 0), 0) }; })
+      .filter((x) => x.s >= 3).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, max);
+    return hits.length ? 'Lệnh có sẵn trên máy này, gần với câu hỏi (xem đủ tham số và trường trả về bằng socin_find rồi chạy bằng socin_run hoặc trong socin_code; đừng tìm web về tên lệnh; không liên quan thì bỏ qua): ' + hits.map(({ d }) => `${d.name}: ${String(d.description || d.title || '').replace(/\s+/g, ' ').slice(0, 160)}`).join('; ') + '.' : '';
+  }
+  /** Nhắc model máy này đang nối máy chủ MCP nào, để hỏi tới chúng thì tìm trong Thư viện trước chứ không tìm trên web. */
+  function mcpLine(servers, tools) {
+    if (!Array.isArray(tools) || !tools.some((t) => t && t.name === 'socin_find')) return '';
+    const on = (Array.isArray(servers) ? servers : []).filter((s) => s && s.enabled).slice(0, 12).map((s) => `${String(s.name || s.id).replace(/\s+/g, ' ').slice(0, 40)} (mcp:${s.id})`);
+    return on.length ? `Công cụ đang nối sẵn trên máy này: ${on.join(', ')}. Khi người dùng hỏi về hoặc nhờ làm việc bằng một công cụ này, gọi socin_find với plugin là mã trong ngoặc để thấy lệnh rồi chạy bằng socin_run. Đừng tìm trên web về nó, đừng đưa mã mẫu thay cho việc làm thật.` : '';
+  }
   function leanTools(tools, messages) {
     if (!tools.some((t) => t.name === 'socin_find') || tools.length <= LOCAL_ROOT.length + LOCAL_FIRST.length + LOCAL_NEAR) return tools;
     const keep = new Set([...LOCAL_ROOT, ...LOCAL_FIRST]); const msgs = Array.isArray(messages) ? messages : [];
@@ -503,6 +519,6 @@ Quy tắc:
     return parts.join('\n').slice(0, LIMITS.contextChars);
   }
 
-  return { LIMITS, SYSTEM, MODES, HINT_KEYS, toolHints, pickTools, textOf, titleFrom, trimHistory, appendUser, imageBlock, toolUseId, allowedBy, visibleIn, leanTools, needsAsk, POLICIES, canAlways, decide, cleanPolicies, cleanGrants, norm, parseArgs, matchApp, localPlan, mentionAgent, runTurn, unwrapRun, capText, RUN_CAP,
+  return { LIMITS, SYSTEM, MODES, HINT_KEYS, toolHints, pickTools, textOf, titleFrom, trimHistory, appendUser, imageBlock, toolUseId, allowedBy, visibleIn, leanTools, mcpLine, libraryLine, needsAsk, POLICIES, canAlways, decide, cleanPolicies, cleanGrants, norm, parseArgs, matchApp, localPlan, mentionAgent, runTurn, unwrapRun, capText, RUN_CAP,
     LOCAL_MODELS, DEFAULT_LOCAL_MODEL, OLLAMA_URL, LOCAL_NUM_CTX, CTX_CHOICES, MACHINE_PROFILES, machineProfile, isLocalUrl, cleanOllamaUrl, llmLimits, cleanLlmConfig, localTools, toOllama, fromOllama, ollamaBody, ollamaStreamAcc, liveVisible, streamPost, cleanChats, cleanProjects, contextText };
 });

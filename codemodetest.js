@@ -20,6 +20,11 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   r = await run('await socin.tin(); await socin.hong(); return 1');
   ok(!r.ok && /hỏng rồi/.test(r.error) && /tin ✓, hong ✗/.test(SB.report(r)), 'lỗi không bắt: báo lệnh nào đã chạy để không chạy lặp');
   ok((await run('```js\nreturn 5\n```')).value === '5' && (await run('async () => { return (await socin.tin({ k: 1 })).args.k; };')).value === '1' && (await run('return 1 // xong')).value === '1', 'nhận mã trong rào ``` và dạng async () => {...}');
+  // các dạng Qwen thật đã viết khi thử trên Mac Studio
+  ok((await run('async function run() {\n  const r = await socin.tin({ k: 7 });\n  return r.args.k;\n}\nreturn run();')).value === '7' && (await run('async function run() { return 8 }')).value === '8' && (await run('const f = async () => 9;\nreturn f();')).value === '9' && (await run('(x) => x;\nreturn 3')).value === '3', 'nhận cả "async function run() {…} return run();"');
+  r = await run('const c = await socin.ci(); return { loi: (c.repos || []).length }', { call: async () => ({ text: JSON.stringify({ enabled: true, runs: [{ repo: 'a/b', state: 'failure', bi_mat: 'gia-tri' }] }) }) });
+  ok(/ci → \{enabled,runs:\[\{repo,state,bi_mat\}\]\}/.test(SB.report(r)) && !/gia-tri/.test(SB.report(r)), 'kèm tên trường thật của từng lệnh để AI thấy khi đọc nhầm, không kèm giá trị');
+  ok(SB.shape({ 'a@b.vn': { state: 1 }, 'c@d.vn': { state: 2 }, repo: 'x' }) === '{<khoá>:{state},repo}' && SB.shape(null) === 'null' && SB.shape({ watched: ['a/b'], cho: [] }) === '{watched:[chuỗi],cho:[rỗng]}', 'khoá là dữ liệu (email, id) không lộ ra, phân biệt mảng chữ với mảng rỗng');
   ok(/dòng 2/.test((await run('const a = 1;\nconst = 2;')).error) && (await run('1')).empty, 'lỗi cú pháp kèm số dòng; không return thì báo rõ');
 
   const probe = 'typeof process + typeof require + typeof fetch + typeof Buffer + typeof setTimeout + typeof WebSocket + typeof module';
@@ -48,7 +53,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
 
   // ---------- sổ lệnh + máy chủ MCP giả ----------
   const hits = []; const PORT0 = 45991;
-  const srv = http.createServer((q, s) => { let b = ''; q.on('data', (x) => (b += x)); q.on('end', () => { const m = JSON.parse(b); if (m.id === undefined) return s.writeHead(202).end(); hits.push(m); const out = (result) => { s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result })); };
+  const srv = http.createServer((q, s) => { let b = ''; q.on('data', (x) => (b += x)); q.on('end', () => { let m; try { m = JSON.parse(b); } catch { return s.writeHead(400).end(); } if (m.id === undefined) return s.writeHead(202).end(); hits.push(m); const out = (result) => { s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result })); };
     if (m.method === 'tools/list') return out({ tools: [{ name: 'doc_giong', description: 'Đọc văn bản bằng giọng tiếng Việt', inputSchema: { type: 'object', properties: { text: { type: 'string' } } }, annotations: { readOnlyHint: true } }, { name: 'xoa_giong', description: 'Xoá giọng', inputSchema: { type: 'object' }, annotations: { destructiveHint: true } }] });
     if (m.method === 'tools/call') return out({ content: [{ type: 'text', text: JSON.stringify({ file: m.params.name + '.wav' }) }] }); out({}); }); });
   await new Promise((x) => srv.listen(0, '127.0.0.1', x));
@@ -56,7 +61,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   const servers = (extra = {}) => fs.writeFileSync(path.join(DIR, 'mcp-servers.json'), JSON.stringify([{ id: 'sdraw', pluginId: 'sdraw', name: 'S Draw', kind: 'mcp-http', url: 'auto', enabled: false, builtin: true }, { id: 'voice', name: 'CIT Voice', kind: 'mcp-http', url: `http://127.0.0.1:${srv.address().port}/mcp`, enabled: true, ...extra }, { id: 'minh', name: 'Chính mình', kind: 'mcp-http', url: `http://127.0.0.1:${PORT0}/mcp`, enabled: true }]));
   servers();
   const json = (res, code, obj) => { res.code = code; res.body = obj; }; const body = async (q) => q.data || {};
-  const ai = require('./socinai')({ WS, cfg: { port: PORT0 }, json, body, ROOT: __dirname });
+  const cfgT = { port: PORT0 }; const ai = require('./socinai')({ WS, cfg: cfgT, json, body, ROOT: __dirname });
   const done = [];
   const mk = (name, access, extra = {}) => ({ name, title: name, access, plugin: 'shub', description: 'Lệnh thử ' + name, inputSchema: { type: 'object', properties: {} }, async run(a) { done.push(name); return JSON.stringify({ name, ...a }); }, ...extra });
   ai.register([mk('thu_xem', 'read'), mk('thu_sua', 'edit'), mk('thu_gui', 'files', { noAlways: true }), mk('thu_lon', 'files'), mk('thu_tien', 'paid'), mk('thu_kin', 'read', { gateway: false })]);
@@ -65,7 +70,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   const gw = (mode, toolset = 'compact') => fs.writeFileSync(mcpFile, JSON.stringify({ enabled: true, token: 'x'.repeat(30), mode, toolset, v: 2 }));
   const rpc = async (method, params) => (await ai.rpc({ jsonrpc: '2.0', id: 1, method, params })).result;
   const tool = async (name, args) => { const x = await rpc('tools/call', { name, arguments: args }); return { text: x.content[0].text, isError: x.isError }; };
-  const code = (c) => tool('socin_code', { code: c });
+  const code = async (c) => { const x = await tool('socin_code', { code: c }); return { ...x, full: x.text, text: x.text.split('\n\nTrường lệnh')[0] }; };
   const tryAll = 'const out = {}; for (const n of ["thu_xem","thu_sua","thu_gui","thu_lon","thu_tien","thu_kin"]) { try { await socin.call(n); out[n] = 1 } catch { out[n] = 0 } } return out';
 
   // quyền của cổng áp cho từng lệnh trong mã
@@ -85,7 +90,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   fs.writeFileSync(path.join(DIR, 'library.json'), '{}');
   // luồng/agent chỉ được dùng danh sách của nó
   x = await ai.callTool('socin_code', { code: tryAll }, { mode: 'edit', ctx: { allow: ['thu_xem', 'socin_code'] } });
-  ok(x.text === '{"thu_xem":1,"thu_sua":0,"thu_gui":0,"thu_lon":0,"thu_tien":0,"thu_kin":0}', 'agent: mã không với ra ngoài danh sách lệnh của agent');
+  ok(x.text.split('\n\nTrường lệnh')[0] === '{"thu_xem":1,"thu_sua":0,"thu_gui":0,"thu_lon":0,"thu_tien":0,"thu_kin":0}', 'agent: mã không với ra ngoài danh sách lệnh của agent');
   ok((await ai.callTool('socin_run', { name: 'thu_sua' }, { mode: 'edit', ctx: { allow: ['thu_xem', 'socin_run'] } })).isError, 'agent: socin_run cũng vậy');
 
   // ---------- MCP ngoài sau socin_find ----------
@@ -120,6 +125,24 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   ok(AI.leanTools(defs, [...ask('xin chào'), { role: 'assistant', content: [{ type: 'tool_use', id: '1', name: 'thu_sua', input: {} }] }]).some((t) => t.name === 'thu_sua'), 'giữ lệnh đã dùng trong cuộc trò chuyện');
   const few = defs.slice(0, 5); ok(AI.leanTools(few, []) === few && AI.leanTools(defs.filter((t) => t.name !== 'socin_find'), []).length === defs.length - 1, 'ít lệnh hoặc không có Thư viện (Socin Code) thì giữ nguyên');
   console.log(`     Ollama: ${JSON.stringify(names({ lean: true })).length} so với ${JSON.stringify(names({})).length} ký tự mô tả lệnh`);
+
+  const seenFind = [];
+  const find = AI.ollamaBody('m', ask('CIT Voice có sẵn sàng không'), (await ai.allTools(false)).map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema })), '', undefined, { toolsMax: 80, lean: true }).tools.find((t) => t.function.name === 'socin_find').function.description;
+  ok(find.length <= 300 && /CIT Voice 2 \(mcp:voice\)/.test(find), 'mô tả rút ngắn cho model trên máy vẫn còn tên máy chủ MCP');
+  const ci = JSON.parse((await ai.callTool('socin_find', { q: 'ci_status trạng thái ci' }, { mode: 'edit' })).text).find((t) => t.name === 'ci_status');
+  ok(/failed = các lượt đỏ/.test(ci.description.slice(0, 90)) && /failure \| error/.test(ci.description.slice(0, 160)) && /failed: \[\{ id, repo/.test(ci.description), 'socin_find cắt 240 ký tự vẫn đủ giá trị state và tên trường của ci_status (Qwen từng lọc nhầm "failed")');
+  const row = (id, state) => ({ id, full: 'a/' + id, kind: 'push', ref: 'main', sha: '1234567890', state, description: 'd' });
+  const hubSrv = http.createServer((q, s) => { s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ enabled: true, repos: [], runs: [row('x1', 'failure'), row('x2', 'success'), row('x3', 'error'), row('x4', 'running')] })); });
+  await new Promise((r) => hubSrv.listen(0, '127.0.0.1', r)); cfgT.port = hubSrv.address().port;
+  const st = JSON.parse((await ai.callTool('ci_status', {}, { mode: 'read' })).text); hubSrv.close(); cfgT.port = PORT0;
+  ok(st.failed.map((x) => x.repo).join() === 'a/x1,a/x3' && st.runs.length === 4, 'ci_status trả sẵn danh sách lượt đỏ (failure, error)');
+  const byFind = await run('await socin.find("xem ci"); await socin.find({ q: "x", plugin: "p" }); return 1', { call: async (n, a) => { seenFind.push([n, a]); return { text: '[]' }; } });
+  ok(byFind.ok && JSON.stringify(seenFind) === '[["socin_find",{"q":"xem ci"}],["socin_find",{"q":"x","plugin":"p"}]]', 'socin.find("…") trong mã là socin_find');
+  const lazy = [{ name: 'ci_status', title: 'Socin CI', description: 'Socin CI: 10 lượt chạy gần nhất', lazy: true }, { name: 'vps_status', title: 'S VPS', description: 'máy chủ', lazy: true }, { name: 'ci_run', title: 'Chạy', description: 'x' }];
+  const lib = AI.libraryLine(lazy, defs, ask('Repo nào có lượt CI gần nhất bị đỏ?'));
+  ok(/ci_status/.test(lib) && !/vps_status|ci_run/.test(lib) && AI.libraryLine(lazy, defs, ask('xin chào')) === '' && AI.libraryLine(lazy, [{ name: 'x' }], ask('CI')) === '', 'kể lệnh đang cất trong Thư viện gần câu hỏi, không liên quan thì không kể');
+  const line = AI.mcpLine([{ id: 'voice', name: 'CIT\nVoice', enabled: true }, { id: 'tat', name: 'Đã tắt', enabled: false }], defs);
+  ok(/CIT Voice \(mcp:voice\)/.test(line) && !/Đã tắt/.test(line) && AI.mcpLine([{ id: 'a', name: 'A', enabled: true }], [{ name: 'web_search' }]) === '' && AI.mcpLine([], defs) === '', 'nhắc máy chủ MCP đang bật, chỉ khi có socin_find');
 
   srv.close(); ai.mcp.closeAll();
   console.log(`\n${pass} đạt, ${fail} lỗi`); fs.rmSync(T, { recursive: true, force: true }); process.exit(fail ? 1 : 0);
