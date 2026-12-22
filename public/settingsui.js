@@ -69,7 +69,8 @@ async function renderMcp(el) {
   const srvRow = (s) => { const st = K.serverState(s); return `<div class="srv" data-id="${esc(s.id)}">
       <div class="setrow"><span class="dot ${st.tone}" aria-hidden="true"></span><div class="grow"><b>${esc(s.name)}</b> <span class="tag">${esc(K.KIND_LABEL[s.kind] || s.kind)}</span>${s.builtin ? ' <span class="tag">Có sẵn</span>' : ''}
         <div class="mut sm mono">${esc(K.serverWhere(s))}${s.hasToken ? ' · có mã khoá' : ''}</div>
-        <div class="mut sm">${tag(st.tone, st.label)} · kiểm tra ${esc(K.ago(s.checkedAt, now))}${s.error ? ` · <span class="err">${esc(s.error)}</span>` : ''}</div></div>
+        <div class="mut sm">${tag(st.tone, st.label)} · kiểm tra ${esc(K.ago(s.checkedAt, now))}${s.error ? ` · <span class="err">${esc(s.error)}</span>` : ''}</div>
+        <label class="chk sm"><input type="checkbox" data-share="${esc(s.id)}" ${s.shared ? 'checked' : ''}> Cho AI nối qua cổng MCP dùng máy chủ này</label></div>
         <div class="acts"><button class="ghost sm" data-test="${esc(s.id)}">Thử</button>${s.builtin ? '' : `<button class="ghost sm" data-edit="${esc(s.id)}">Sửa</button>`}<button class="ghost sm" data-tog="${esc(s.id)}" data-on="${s.enabled ? 0 : 1}">${s.enabled ? 'Tắt' : 'Bật'}</button>${s.builtin ? '' : `<button class="ghost sm" data-rm="${esc(s.id)}">Gỡ</button>`}</div></div>
       <div class="sm res" data-res="${esc(s.id)}"></div></div>`; };
   const sessions = K.liveSessions(gw.sessions, now);
@@ -84,7 +85,7 @@ async function renderMcp(el) {
     </div>
 
     <div class="sechd"><h2>Máy chủ MCP Studio đang dùng</h2><span class="flex"></span><button class="ghost sm" id="mcpAll">Kiểm tra tất cả</button><button class="cta sm" id="mcpAdd">＋ Thêm máy chủ</button></div>
-    <p class="mut sm">Lệnh của các máy chủ này có trong trò chuyện, Flow, Agent. Lệnh thay đổi dữ liệu vẫn hỏi trước khi chạy. Cài thêm từ <a href="/#plugins">Thư viện → Kho plugin</a>.</p>
+    <p class="mut sm">Lệnh của các máy chủ này có trong trò chuyện, Flow, Agent. Lệnh thay đổi quan trọng vẫn hỏi trước khi chạy. AI nối qua cổng MCP bên dưới cũng gọi được (tìm bằng <code>socin_find</code>), nên chỉ cần nối một cổng Socin. Cài thêm từ <a href="/#plugins">Thư viện → Kho plugin</a>.</p>
     <div class="box list">${servers.map(srvRow).join('') || '<p class="mut">Chưa có máy chủ MCP nào.</p>'}</div>
 
     <div class="sechd"><h2>AI khác nối vào Studio (cổng MCP)</h2></div>
@@ -118,6 +119,7 @@ async function renderMcp(el) {
   q('[data-test]').forEach((b) => { b.onclick = () => test(b.dataset.test); });
   $('mcpAll').onclick = async () => { const b = $('mcpAll'); b.disabled = true; b.textContent = 'Đang kiểm tra…'; await Promise.all(servers.filter((s) => s.enabled).map((s) => test(s.id))); again(); };
   q('[data-tog]').forEach((b) => { b.onclick = async () => { await api('/api/ai/mcp/toggle', { id: b.dataset.tog, enabled: b.dataset.on === '1' }); again(); }; });
+  q('[data-share]').forEach((b) => { b.onchange = async () => { await api('/api/ai/mcp/share', { id: b.dataset.share, shared: b.checked }); again(); }; });
   q('[data-rm]').forEach((b) => { b.onclick = async () => { if (!confirm('Gỡ máy chủ MCP này? Lệnh của nó sẽ biến khỏi trò chuyện, Flow, Agent.')) return; await api('/api/ai/mcp/remove', { id: b.dataset.rm }); again(); }; });
   const editDlg = (s) => dialog(`<h3>${s ? 'Sửa máy chủ MCP' : 'Thêm máy chủ MCP'}</h3>
     <label>Tên<input name="name" value="${esc(s ? s.name : '')}" placeholder="Ví dụ: Notion của tôi" required></label>

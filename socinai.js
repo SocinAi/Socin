@@ -46,7 +46,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   const rj = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
   const wj = (f, v, mode) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v), mode ? { mode } : undefined); if (mode) try { fs.chmodSync(f, mode); } catch {} };
   const doFetch = fetchImpl || fetch;
-  const mcp = mcpClients({ dir: DIR, fetchImpl });
+  const mcp = mcpClients({ dir: DIR, fetchImpl, selfPort: () => cfg.port });
   const bad = (m, code = 400) => { const e = new Error(m); e.code = code; throw e; };
   // Màn Skill & MCP: skill và lệnh người dùng tắt (lưu trên máy). Lệnh tắt không đưa cho trợ lý, skill tắt bị bỏ khỏi kết quả tra kho.
   const policies = () => AI.cleanPolicies(rj(F.library, {}).toolPolicy);
@@ -215,16 +215,17 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   /** Lệnh hiện cho model/MCP. withMcp: thêm lệnh của máy chủ MCP khác (chỉ dùng trong chat, không mở lại qua cổng MCP của Socin Studio). */
   // Thư viện plugin (plugins.js): plugin tắt thì bỏ lệnh; plugin đang cất (lazy) thì lệnh có cờ lazy: không gửi sẵn cho model, gọi qua socin_find/socin_run.
   let gate = null;
-  async function allTools(withMcp, { includeOff = false } = {}) {
+  async function allTools(withMcp, { includeOff = false, wait } = {}) {
     const off = includeOff ? new Set() : libOff().tools;
-    const own = TOOLS.filter((t) => (t.plugin !== 'socin' || socinLink()) && !off.has(t.name) && (includeOff || !gate || !gate.disabled(t.name)) && (typeof t.when !== 'function' || t.when())).map((t) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, access: t.access, plugin: t.plugin, ...(t.noAlways ? { noAlways: true } : {}), ...(t.gateway === false ? { gateway: false } : {}), ...(t.root ? { root: true } : {}), ...(gate && gate.plugin(t.name) ? { lib: gate.plugin(t.name) } : {}), ...(gate && gate.lazy(t.name) ? { lazy: true } : {}) }));
-    return withMcp ? [...own, ...(await mcp.allTools()).filter((t) => !off.has(t.name)).map((t) => ({ ...t, plugin: 'mcp:' + t.server }))] : own;
+    const own = TOOLS.filter((t) => (t.plugin !== 'socin' || socinLink()) && !off.has(t.name) && (includeOff || !gate || !gate.disabled(t.name)) && (typeof t.when !== 'function' || t.when())).map((t) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, access: t.access, plugin: t.plugin, ...(t.noAlways ? { noAlways: true } : {}), ...(t.gateway === false ? { gateway: false } : {}), ...(t.root ? { root: true } : {}), ...(t.inner ? { inner: true } : {}), ...(gate && gate.plugin(t.name) ? { lib: gate.plugin(t.name) } : {}), ...(gate && gate.lazy(t.name) ? { lazy: true } : {}) }));
+    return withMcp ? [...own, ...(await mcp.allTools(wait)).filter((t) => !off.has(t.name)).map((t) => ({ ...t, plugin: 'mcp:' + t.server, ...(gate && gate.lazy(t.name) ? { lazy: true } : {}) }))] : own;
   }
   async function callTool(name, args, { confirmed, mode = 'edit', via = 'chat', ctx = {} } = {}) {
     if (libOff().tools.has(name)) return { text: `Lệnh "${name}" đang tắt ở màn Skill & MCP của Socin Studio.`, isError: true };
     const t = BY.get(name);
-    if (!t && /^mcp_/.test(name) && via === 'chat') {
-      const def = (await mcp.allTools()).find((x) => x.name === name);
+    if (!t && /^mcp_/.test(name) && (via === 'chat' || via === 'mcp')) {
+      const def = (await mcp.allTools()).find((x) => x.name === name && (via === 'chat' || x.shared));
+      if (gate && def) gate.touch(name);
       if (!def) return { text: `Không có lệnh "${name}"`, isError: true };
       if (!AI.allowedBy(mode, def.access)) return { text: `Quyền hiện tại chưa cho phép lệnh ${name}.`, isError: true };
       const d = AI.decide(def, policies());
@@ -235,7 +236,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
     if (!t || (t.plugin === 'socin' && !socinLink())) return { text: `Không có lệnh "${name}"${t ? ' (cần đăng nhập Socin)' : ''}`, isError: true };
     if (gate && gate.disabled(name)) return { text: `Lệnh "${name}" thuộc plugin ${gate.plugin(name)} đang tắt ở Thư viện của Socin Studio.`, isError: true };
     if (gate) gate.touch(name);
-    if (!AI.allowedBy(mode, t.access)) return { text: `Quyền hiện tại chưa cho phép lệnh ${name}.`, isError: true };
+    if (!AI.visibleIn(mode, t)) return { text: `Quyền hiện tại chưa cho phép lệnh ${name}.`, isError: true };
     const d = AI.decide(t, policies());
     if (d === 'deny') return { text: `Người dùng đã chặn lệnh "${name}" (đổi ở bảng lệnh / trong khung chat).`, isError: true };
     if (d === 'ask' && !confirmed) return { text: 'Lệnh này cần người dùng đồng ý trước.', isError: true };
@@ -356,8 +357,8 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
       await startOllama();
       const brief = opts.system ? '' : await knowledgeBrief();
       const ctx = opts.system ? [context || ''].filter(Boolean).join('\n\n') : withToday([brief ? 'Luật cốt lõi của Socin (phải theo):\n' + brief : '', context || ''].filter(Boolean).join('\n\n'), tools);
-      const body = AI.ollamaBody(c.model, messages, tools, ctx, opts.system || (profile === 'code' ? CodeCore.CODE_SYSTEM : profile === 'browser' ? BROWSER_SYSTEM : undefined), { numCtx: lim.numCtx, toolsMax: lim.toolsMax });
-      const names = new Set(AI.localTools(tools, lim.toolsMax).map((t) => t.name));
+      const body = AI.ollamaBody(c.model, messages, tools, ctx, opts.system || (profile === 'code' ? CodeCore.CODE_SYSTEM : profile === 'browser' ? BROWSER_SYSTEM : undefined), { numCtx: lim.numCtx, toolsMax: lim.toolsMax, lean: !c.toolsMax });
+      const names = new Set(body.tools.map((t) => t.function.name));
       // model lớn (30B–80B) nạp lần đầu có thể mất cả phút
       const sig = anySignal(signal, opts.timeoutMs || (lim.profile.id === 'big' ? 600000 : 180000));
       if (onDelta) {
@@ -445,12 +446,14 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
   function register(defs) { for (const d of defs) { if (BY.has(d.name)) continue; TOOLS.push(d); BY.set(d.name, d); } }
 
   // ---------- cổng MCP của Socin Studio (cho Claude, ChatGPT, Cursor...) ----------
-  // toolset: all = mọi lệnh như trước; lean = lệnh lõi + plugin đang dùng (plugin khác qua socin_find/socin_run); compact = chỉ lệnh gốc (ít token nhất)
+  // toolset: compact (mặc định) = chỉ lệnh gốc, còn lại qua socin_find + socin_run/socin_code; lean = lệnh lõi + plugin đang dùng; all = mọi lệnh của Studio.
+  // v: 2 = tệp đã qua lần đổi mặc định sang compact. Bản cũ tự ghi "all" dù người dùng chưa chọn, nên lần chạy đầu của bản này đổi một lần (migrateToolset).
   const TOOLSETS = ['all', 'lean', 'compact'];
-  const mcpCfg = () => { const c = rj(F.mcp, {}); return { enabled: c.enabled === true, token: typeof c.token === 'string' && c.token.length >= 24 ? c.token : '', mode: ['read', 'edit', 'full'].includes(c.mode) ? c.mode : 'edit', toolset: TOOLSETS.includes(c.toolset) ? c.toolset : 'all' }; };
-  const ROOT_TOOLS = new Set(['socin_find', 'socin_run', 'hub_status', 'knowledge_search', 'mxh_accounts', 'mxh_inbox']);
+  const mcpCfg = () => { const c = rj(F.mcp, {}); return { enabled: c.enabled === true, token: typeof c.token === 'string' && c.token.length >= 24 ? c.token : '', mode: ['read', 'edit', 'full'].includes(c.mode) ? c.mode : 'edit', toolset: TOOLSETS.includes(c.toolset) ? c.toolset : 'compact' }; };
+  const migrateToolset = () => { const raw = rj(F.mcp, null); if (raw && typeof raw === 'object' && raw.v !== 2) saveMcp({ ...mcpCfg(), ...(raw.toolset === 'all' ? { toolset: 'compact' } : {}) }); };
+  const ROOT_TOOLS = new Set(['socin_find', 'socin_run', 'socin_code', 'hub_status', 'knowledge_search', 'mxh_accounts', 'mxh_inbox']);
   const inToolset = (d, set) => set === 'all' || (set === 'compact' ? ROOT_TOOLS.has(d.name) : !d.lazy);
-  const saveMcp = (c) => wj(F.mcp, c, 0o600);
+  const saveMcp = (c) => wj(F.mcp, { ...c, v: 2 }, 0o600);
   const ensureToken = () => { const c = mcpCfg(); if (!c.token) { c.token = crypto.randomBytes(24).toString('base64url'); saveMcp(c); } return c; };
   const mcpLog = [];
   // AI đang nối vào cổng: mỗi lần initialize cấp một mã phiên (Mcp-Session-Id), nhớ tên client + lần gọi gần nhất.
@@ -464,8 +467,10 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
     return id;
   };
   const sessionsPub = () => [...mcpSessions.values()].sort((a, b) => b.last - a.last).map((x) => ({ ...x }));
-  const INSTRUCTIONS = 'Socin Studio (Socin) trên máy người dùng: mở và vận hành các ứng dụng Socin (S Build Hub, S Test Hub, S VPS, Zoom worker, S Remote, S Creator...) và Socin app.socin.org. Gọi hub_status trước để biết máy đang có gì. Việc code giao được cho đội thợ trên máy (model Ollama, OpenCode…): worker_delegate (path = repo git đang làm) → worker_job (chờ kết quả) → worker_diff (đọc diff) → worker_apply (gộp; cổng phải để quyền Đầy đủ). Trả lời người dùng bằng tiếng Việt.';
-  const mcpVisible = (defs, mode) => defs.filter((d) => (mode === 'full' ? true : mode === 'edit' ? d.access === 'read' || d.access === 'edit' : d.access === 'read'));
+  const INSTRUCTIONS = 'Socin Studio (Socin) trên máy người dùng: mở và vận hành các ứng dụng Socin (S Build Hub, S Test Hub, S VPS, Zoom worker, S Remote, S Creator...) và Socin app.socin.org. Gọi hub_status trước để biết máy đang có gì. Danh sách lệnh ở đây có thể chỉ là lệnh gốc: lệnh khác (và lệnh của các máy chủ MCP nối vào Studio) tìm bằng socin_find rồi gọi bằng socin_run; việc cần nhiều lệnh nối nhau thì viết một đoạn mã cho socin_code để đỡ tốn lượt. Việc code giao được cho đội thợ trên máy (model Ollama, OpenCode…): worker_delegate (path = repo git đang làm) → worker_job (chờ kết quả) → worker_diff (đọc diff) → worker_apply (gộp; cổng phải để quyền Đầy đủ). Trả lời người dùng bằng tiếng Việt.';
+  const mcpVisible = (defs, mode) => defs.filter((d) => (mode === 'full' ? true : mode === 'edit' ? d.access === 'read' || d.access === 'edit' : d.access === 'read' || d.inner === true));
+  /** Lệnh AI ngoài được gọi qua cổng: lệnh Studio (trừ gateway:false) + lệnh máy chủ MCP được chia sẻ, theo quyền cổng. */
+  const gatewayDefs = async (mode, { wait, mcp: withMcp = true } = {}) => mcpVisible((await allTools(withMcp, { wait })).filter((d) => d.gateway !== false && (!/^mcp_/.test(d.name) || d.shared)), mode);
   async function rpc(msg, sess) {
     const reply = (result) => ({ jsonrpc: '2.0', id: msg.id ?? null, result });
     const fail = (code, message) => ({ jsonrpc: '2.0', id: msg.id ?? null, error: { code, message } });
@@ -481,9 +486,9 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
         const w = AI.unwrapRun(String(msg.params?.name || ''), msg.params?.arguments);
         if (w && (!w.name || w.name === 'socin_run')) return reply({ content: [{ type: 'text', text: 'Thiếu tên lệnh (lấy từ socin_find)' }], isError: true });
         if (w) msg = { ...msg, params: { name: w.name, arguments: w.input } };
-        const name = String(msg.params?.name || ''); const def = (await allTools(false)).find((d) => d.name === name && d.gateway !== false);
-        if (!def || !mcpVisible([def], c.mode).length) return reply({ content: [{ type: 'text', text: `Không có lệnh "${name}" hoặc cổng MCP đang để quyền thấp hơn (đổi ở Socin Studio → Plugin → Cổng MCP).` }], isError: true });
-        const r = await callTool(name, msg.params?.arguments || {}, { confirmed: true, mode: 'full', via: 'mcp' });
+        const name = String(msg.params?.name || ''); const def = mcpVisible((await allTools(/^mcp_/.test(name))).filter((d) => d.name === name && d.gateway !== false && (!/^mcp_/.test(name) || d.shared)), c.mode)[0];
+        if (!def) return reply({ content: [{ type: 'text', text: `Không có lệnh "${name}" hoặc cổng MCP đang để quyền thấp hơn (đổi ở Socin Studio → Plugin → Cổng MCP).` }], isError: true });
+        const r = await callTool(name, msg.params?.arguments || {}, { confirmed: true, mode: 'full', via: 'mcp', ctx: { gateway: c.mode } });
         if (sess) sess.calls++;
         mcpLog.unshift({ at: Date.now(), tool: name, ok: !r.isError, client: sess ? sess.name : '' }); mcpLog.length = Math.min(mcpLog.length, 20);
         if (w) r.text = AI.capText(r.text, w.offset);
@@ -749,6 +754,7 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
       if (r === 'mcp/servers' && !post) return json(res, 200, { servers: mcp.list() }), true;
       if (r === 'mcp/servers' && post) { const b = await body(req); return json(res, 200, { server: mcp.save(b) }), true; }
       if (r === 'mcp/toggle' && post) { const b = await body(req); return json(res, 200, { server: mcp.toggle(b.id, b.enabled) }), true; }
+      if (r === 'mcp/share' && post) { const b = await body(req); return json(res, 200, { server: mcp.share(b.id, b.shared) }), true; }
       if (r === 'mcp/remove' && post) { const b = await body(req); mcp.remove(b.id); return json(res, 200, { ok: true }), true; }
       if (r === 'mcp/test' && post) { const b = await body(req); try { return json(res, 200, { ok: true, ...(await mcp.test(b.id)) }), true; } catch (e) { return json(res, 200, { ok: false, error: e.message }), true; } }
       // cổng MCP của Socin Studio
@@ -770,12 +776,12 @@ module.exports = function socinAi({ WS, cfg, json, body, ROOT, fetchImpl, pageFe
       return json(res, 404, { error: 'not found' }), true;
     } catch (e) { return json(res, [401, 409, 413, 429, 502].includes(e.code) ? e.code : 400, { error: String(e.message || e) }), true; }
   };
-  handler.onListen = (port) => { try { wj(F.run, { url: `http://127.0.0.1:${port}/mcp`, pid: process.pid }, 0o600); } catch {} };
+  handler.onListen = (port) => { try { migrateToolset(); } catch {} try { wj(F.run, { url: `http://127.0.0.1:${port}/mcp`, pid: process.pid }, 0o600); } catch {} };
   /** Ngân sách ngữ cảnh dự án cho model trên máy: theo ngữ cảnh thật (hồ sơ máy hoặc chỉnh tay). 16K → gọn, 32K → vừa, 64K+ (Mac Studio) → lớn. */
   handler.localBudget = () => ProjCore.budgetForCtx(machine().numCtx);
   /** Chế độ Trên máy, hoặc chưa đăng nhập Socin → ngân sách model trên máy; còn lại AI Socin. */
   handler.budget = () => (llmCfg().mode === 'local' || !socinLink() ? handler.localBudget() : 'large');
-  handler.callTool = callTool; handler.allTools = allTools; handler.toolDefs = () => TOOLS.slice(); handler.setGate = (g) => { gate = g; }; handler.socinOk = socinOk; handler.policies = policies; handler.ask = ask; handler.socinAgent = socinAgent; handler.socinPing = socinPing; handler.socinLinked = () => !!socinLink(); handler.ollamaUrl = ollamaUrl; handler.llmMode = () => llmCfg().mode; handler.machine = machine; handler.llmChat = llmChat; handler.listModels = listModels; handler.llmStatus = llmStatus; handler.llmActivity = llmActivity; handler.register = register; handler.projects = projects; handler.rpc = rpc; handler.mcp = mcp;
+  handler.callTool = callTool; handler.gatewayDefs = gatewayDefs; handler.allTools = allTools; handler.toolDefs = () => TOOLS.slice(); handler.setGate = (g) => { gate = g; }; handler.socinOk = socinOk; handler.policies = policies; handler.ask = ask; handler.socinAgent = socinAgent; handler.socinPing = socinPing; handler.socinLinked = () => !!socinLink(); handler.ollamaUrl = ollamaUrl; handler.llmMode = () => llmCfg().mode; handler.machine = machine; handler.llmChat = llmChat; handler.listModels = listModels; handler.llmStatus = llmStatus; handler.llmActivity = llmActivity; handler.register = register; handler.projects = projects; handler.rpc = rpc; handler.mcp = mcp;
   return handler;
 };
 module.exports.PLUGINS_OFFLINE = PLUGINS_OFFLINE;

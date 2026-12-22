@@ -73,7 +73,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   setToolset('all'); const nAll = (await rpc('tools/list')).tools.length;
   setToolset('lean'); const lean = (await rpc('tools/list')).tools.map((x) => x.name);
   setToolset('compact'); const compact = (await rpc('tools/list')).tools.map((x) => x.name);
-  ok(nAll > lean.length && lean.includes('socin_find') && !lean.includes('ci_status') && ['hub_status', 'socin_find', 'socin_run'].every((n) => compact.includes(n)) && compact.every((n) => ['hub_status', 'knowledge_search', 'socin_find', 'socin_run'].includes(n)), `cổng MCP: đủ ${nAll}, vừa ${lean.length}, gọn ${compact.length} lệnh`);
+  ok(nAll > lean.length && lean.includes('socin_find') && !lean.includes('ci_status') && ['hub_status', 'socin_find', 'socin_run', 'socin_code'].every((n) => compact.includes(n)) && compact.every((n) => ['hub_status', 'knowledge_search', 'socin_find', 'socin_run', 'socin_code'].includes(n)), `cổng MCP: đủ ${nAll}, vừa ${lean.length}, gọn ${compact.length} lệnh`);
   const chars = async (ts) => { setToolset(ts); return JSON.stringify((await rpc('tools/list')).tools).length; };
   const cAll = await chars('all'), cCompact = await chars('compact');
   ok(cCompact * 5 < cAll, `bộ gọn bớt token: ${cCompact} so với ${cAll} ký tự mô tả lệnh`);

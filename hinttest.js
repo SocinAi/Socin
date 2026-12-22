@@ -22,7 +22,7 @@ const STUDIO = {
   project_file_read: '1010', artifact_create: '0000', artifact_update: '0000', artifact_read: '1010', thread_start: '0001', thread_message: '0001',
   thread_list: '1010', schedule_create: '0001', schedule_list: '1010', studio_intake: '1010', browser_status: '1010', browser_task: '0101',
   browser_tabs: '1010', browser_open: '0001', browser_read: '1011', browser_extract: '1011', browser_click: '0101', browser_type: '0101',
-  browser_fill: '0011', terminal_run: '0101', terminal_read: '1010', local_ai_status: '1010', socin_find: '1010', socin_run: '0101',
+  browser_fill: '0011', terminal_run: '0101', terminal_read: '1010', local_ai_status: '1010', socin_find: '1010', socin_run: '0101', socin_code: '0101',
   worker_projects: '1010', worker_delegate: '0101', worker_job: '1010', worker_diff: '1010', worker_apply: '0100', worker_stop: '0010',
   mxh_accounts: '1011', mxh_inbox: '1011', mxh_messages: '1011', mxh_comments: '1011', mxh_live_chat: '1011', mxh_stats: '1011',
   mxh_posts: '1011', mxh_draft_post: '0001', mxh_draft_reply: '0001', mxh_reply: '0001', mxh_live_send: '0001',

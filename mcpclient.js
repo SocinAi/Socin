@@ -129,7 +129,7 @@ class StdioConn {
 const toolKey = (sid, name) => `mcp_${sid}__${String(name).replace(/[^a-zA-Z0-9_-]/g, '_')}`.slice(0, 64);
 const accessOf = (t) => (t.annotations && t.annotations.readOnlyHint ? 'read' : t.annotations && t.annotations.destructiveHint ? 'files' : 'edit');
 
-module.exports = function mcpClients({ dir, fetchImpl }) {
+module.exports = function mcpClients({ dir, fetchImpl, selfPort }) {
   const FILE = path.join(dir, 'mcp-servers.json');
   const conns = new Map();
   const cache = new Map(); // id → { at, tools, error }
@@ -137,7 +137,11 @@ module.exports = function mcpClients({ dir, fetchImpl }) {
   const write = (list) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(list, null, 2), { mode: 0o600 }); };
   // S Draw có sẵn (tự dò cổng của S Draw), người dùng tắt được
   const servers = () => { const l = read(); if (!l.some((s) => s.id === 'sdraw')) l.unshift({ id: 'sdraw', pluginId: 'sdraw', name: 'S Draw', kind: 'mcp-http', url: 'auto', enabled: true, builtin: true }); return l; };
-  const pub = (s) => ({ id: s.id, pluginId: s.pluginId || null, name: s.name, kind: s.kind, url: s.kind === 'mcp-http' ? s.url : undefined, command: s.kind === 'mcp-stdio' ? s.command : undefined, args: s.kind === 'mcp-stdio' ? s.args : undefined, enabled: s.enabled !== false, hasToken: !!s.token, builtin: !!s.builtin, checkedAt: (cache.get(s.id) || {}).at || null, tools: (cache.get(s.id) || {}).error ? null : (cache.get(s.id) || {}).tools?.length ?? null, error: (cache.get(s.id) || {}).error || '' });
+  /** Chính cổng MCP của Studio (người dùng lỡ thêm): không đưa lại ra cổng, tránh vòng lặp. */
+  const isSelf = (s) => (s.kind === 'mcp-stdio' ? (s.args || []).some((a) => /(^|[\\/])mcp-stdio\.js$/.test(a)) : (() => { const m = /^http:\/\/(?:127\.0\.0\.1|localhost):(\d+)\/mcp\/?$/.exec(s.url || ''); return !!m && !!selfPort && Number(m[1]) === Number(selfPort()); })());
+  /** AI nối qua cổng MCP của Studio có dùng được máy chủ này không (mặc định có, tắt ở Cài đặt → MCP). */
+  const isShared = (s) => s.shared !== false && !isSelf(s);
+  const pub = (s) => ({ shared: isShared(s), id: s.id, pluginId: s.pluginId || null, name: s.name, kind: s.kind, url: s.kind === 'mcp-http' ? s.url : undefined, command: s.kind === 'mcp-stdio' ? s.command : undefined, args: s.kind === 'mcp-stdio' ? s.args : undefined, enabled: s.enabled !== false, hasToken: !!s.token, builtin: !!s.builtin, checkedAt: (cache.get(s.id) || {}).at || null, tools: (cache.get(s.id) || {}).error ? null : (cache.get(s.id) || {}).tools?.length ?? null, error: (cache.get(s.id) || {}).error || '' });
   const connOf = (s) => {
     let c = conns.get(s.id);
     if (!c || c.srv !== s) { if (c) c.close(); c = s.kind === 'mcp-stdio' ? new StdioConn(s) : new HttpConn(s, fetchImpl); conns.set(s.id, c); }
@@ -159,10 +163,12 @@ module.exports = function mcpClients({ dir, fetchImpl }) {
       Object.assign(s, { command, args });
       if (b.tokenEnv && /^[A-Z_][A-Z0-9_]{1,60}$/.test(b.tokenEnv)) s.tokenEnv = b.tokenEnv; else if (old?.tokenEnv) s.tokenEnv = old.tokenEnv;
     }
+    if ((b.shared === undefined ? old && old.shared : b.shared) === false) s.shared = false;
     s.token = b.clearToken ? '' : b.token ? String(b.token).trim().slice(0, 500) : old?.token || '';
     return s;
   }
 
+  const within = (p, ms, late) => { if (!ms) return p; let t; return Promise.race([p, new Promise((r) => { t = setTimeout(() => r(late()), ms); })]).finally(() => clearTimeout(t)); };
   async function toolsOf(s, fresh) {
     const c0 = cache.get(s.id);
     if (!fresh && c0 && Date.now() - c0.at < (c0.error ? 15000 : 120000)) return c0.tools;
@@ -185,13 +191,15 @@ module.exports = function mcpClients({ dir, fetchImpl }) {
       write(list); return pub(s);
     },
     toggle(id, enabled) { const list = servers(); const s = list.find((x) => x.id === id); if (!s) throw new Error('Không có máy chủ này'); s.enabled = !!enabled; if (!enabled) { const c = conns.get(id); if (c) { c.close(); conns.delete(id); } } write(list); return pub(s); },
+    share(id, shared) { const list = servers(); const s = list.find((x) => x.id === id); if (!s) throw new Error('Không có máy chủ này'); if (shared) delete s.shared; else s.shared = false; write(list); return pub(s); },
     remove(id) { const list = servers(); const s = list.find((x) => x.id === id); if (!s) return; if (s.builtin) { s.enabled = false; write(list); } else write(list.filter((x) => x.id !== id)); const c = conns.get(id); if (c) c.close(); conns.delete(id); cache.delete(id); },
     async test(id) { const s = servers().find((x) => x.id === id); if (!s) throw new Error('Không có máy chủ này'); const tools = await toolsOf(s, true); const c = cache.get(id); if (c.error) throw new Error(c.error); return { tools: tools.map((t) => ({ name: t.name, title: t.title || '', description: String(t.description || '').slice(0, 200), access: accessOf(t) })) }; },
     /** Lệnh của mọi máy chủ đang bật, dạng gửi model (tên có tiền tố) + access. Máy chủ lỗi bỏ qua. */
-    async allTools() {
+    /** wait (ms): máy chủ chậm hơn thì dùng danh sách nhớ lần trước, không bắt cả lượt tìm phải chờ. */
+    async allTools(wait) {
       const on = servers().filter((s) => s.enabled !== false);
-      const lists = await Promise.all(on.map(async (s) => ({ s, tools: await toolsOf(s) })));
-      return lists.flatMap(({ s, tools }) => tools.map((t) => ({ name: toolKey(s.id, t.name), title: `${s.name}: ${t.title || t.name}`, description: `[${s.name}] ${String(t.description || t.title || t.name).slice(0, 1500)}`, inputSchema: t.inputSchema && typeof t.inputSchema === 'object' ? t.inputSchema : { type: 'object', properties: {} }, access: accessOf(t), server: s.id, remoteName: t.name })));
+      const lists = await Promise.all(on.map(async (s) => ({ s, tools: await within(toolsOf(s), wait, () => (cache.get(s.id) || {}).tools || []) })));
+      return lists.flatMap(({ s, tools }) => tools.map((t) => ({ name: toolKey(s.id, t.name), title: `${s.name}: ${t.title || t.name}`, description: `[${s.name}] ${String(t.description || t.title || t.name).slice(0, 1500)}`, inputSchema: t.inputSchema && typeof t.inputSchema === 'object' ? t.inputSchema : { type: 'object', properties: {} }, access: accessOf(t), server: s.id, serverName: s.name, ...(isShared(s) ? { shared: true } : {}), remoteName: t.name })));
     },
     async call(key, args) {
       const m = /^mcp_([a-z0-9_-]+?)__/.exec(key);

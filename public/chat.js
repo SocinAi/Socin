@@ -563,7 +563,7 @@ async function runTool(chatId, name, input) {
   if (w) { if (!w.name || w.name === 'socin_run') return { text: 'Thiếu tên lệnh (lấy từ socin_find)', isError: true }; const r = await runTool(chatId, w.name, w.input); return r && typeof r.text === 'string' ? { ...r, text: A.capText(r.text, w.offset) } : r; }
   const def = toolDef(name);
   if (!def) return { text: `Không có lệnh "${name}"`, isError: true };
-  if (!A.allowedBy(S.mode, def.access)) return { text: `Trợ lý đang để quyền "${A.MODES[S.mode]}", lệnh ${name} chưa được phép. Nhờ người dùng đổi ô "Quyền" dưới khung chat.`, isError: true };
+  if (!A.visibleIn(S.mode, def)) return { text: `Trợ lý đang để quyền "${A.MODES[S.mode]}", lệnh ${name} chưa được phép. Nhờ người dùng đổi ô "Quyền" dưới khung chat.`, isError: true };
   const ch0 = S.chats.find((x) => x.id === chatId);
   const d = A.decide(def, S.policies, ch0 && ch0.grants);
   if (d === 'deny') return { text: `Người dùng đã chặn lệnh "${name}". Đừng gọi lại, hãy làm cách khác hoặc hỏi người dùng.`, isError: true };
@@ -651,7 +651,7 @@ async function send(text, opt = {}) {
     // hội thoại dài: nén phần cũ trước khi hỏi (thư ký tự quyết theo ngưỡng token trong Vai trò model)
     if ((current() || {}).messages.length >= 12 && !opt.model) { S.running = 'Đang nén phần hội thoại cũ'; renderMsgs(); await compactChat(chatId, false); S.running = null; }
     await Promise.all([loadTools(), loadApps()]);
-    const visible = S.tools.filter((d) => A.allowedBy(S.mode, d.access));
+    const visible = S.tools.filter((d) => A.visibleIn(S.mode, d));
     // lệnh plugin đang cất trong Thư viện không gửi sẵn cho model (bớt token); model tìm bằng socin_find, gọi bằng socin_run
     const apiTools = visible.filter((d) => !d.lazy).map((d) => ({ name: d.name, description: d.description, input_schema: d.inputSchema }));
     let context = await contextNow(q);

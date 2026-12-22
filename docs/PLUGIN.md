@@ -28,7 +28,7 @@ Một plugin gồm hai phần:
 - `id`: chữ thường, số, gạch ngang, trùng tên thư mục.
 - `category`: `socin`, `system`, `dev`, `content`, `design`, `data`.
 - `tools`: tên lệnh (`a-z0-9_`). Lệnh không có trong sổ lệnh sẽ hiện là "thiếu" ở Thư viện.
-- `run.lazy: true` (mặc định): lệnh không gửi sẵn cho model mỗi lượt, model tìm bằng `socin_find` rồi gọi bằng `socin_run`. Đỡ token cho model nhỏ trên máy.
+- `run.lazy: true` (mặc định): lệnh không gửi sẵn cho model mỗi lượt, model tìm bằng `socin_find` rồi gọi bằng `socin_run` (một lệnh) hoặc `socin_code` (một đoạn JavaScript gọi nhiều lệnh trong hộp cát). Đỡ token cho model nhỏ trên máy.
 - `ui`: đường dẫn trang trong `public/` nếu plugin có màn riêng, ví dụ `"/thoitiet.html"`. Trang mới phải khai báo trong `public/studionav.js`.
 
 Xem các plugin có sẵn: [`plugins/seo`](../plugins/seo/socin-plugin.json), [`plugins/browser`](../plugins/browser/socin-plugin.json), [`plugins/terminal`](../plugins/terminal/socin-plugin.json).

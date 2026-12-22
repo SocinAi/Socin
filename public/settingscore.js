@@ -69,7 +69,7 @@ function liveSessions(sessions, now = Date.now(), windowMs = 15 * 60e3) {
   return (Array.isArray(sessions) ? sessions : []).map((x) => ({ ...x, live: now - (x.last || 0) < windowMs })).sort((a, b) => (b.last || 0) - (a.last || 0));
 }
 
-const TOOLSETS = { all: 'Đủ: mọi lệnh (tốn token nhất)', lean: 'Vừa: lệnh lõi + plugin đang dùng', compact: 'Gọn: 4 lệnh gốc, ít token nhất' };
+const TOOLSETS = { compact: 'Gọn (khuyên dùng): lệnh gốc, còn lại AI tự tìm', lean: 'Vừa: lệnh lõi + plugin đang dùng', all: 'Đủ: mọi lệnh của Studio (tốn token nhất)' };
 const GW_MODES = { read: 'Chỉ xem', edit: 'Xem và thao tác', full: 'Đầy đủ (cả triển khai, giao việc cho thợ)' };
 const POLICY_LABEL = { always: 'Luôn cho phép', deny: 'Chặn' };
 
