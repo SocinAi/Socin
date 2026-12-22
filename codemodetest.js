@@ -20,6 +20,10 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   r = await run('await socin.tin(); await socin.hong(); return 1');
   ok(!r.ok && /hỏng rồi/.test(r.error) && /tin ✓, hong ✗/.test(SB.report(r)), 'lỗi không bắt: báo lệnh nào đã chạy để không chạy lặp');
   ok((await run('```js\nreturn 5\n```')).value === '5' && (await run('async () => { return (await socin.tin({ k: 1 })).args.k; };')).value === '1' && (await run('return 1 // xong')).value === '1', 'nhận mã trong rào ``` và dạng async () => {...}');
+  // các dạng Qwen thật đã viết khi thử trên Mac Studio
+  ok((await run('async function run() {\n  const r = await socin.tin({ k: 7 });\n  return r.args.k;\n}\nreturn run();')).value === '7' && (await run('async function run() { return 8 }')).value === '8' && (await run('const f = async () => 9;\nreturn f();')).value === '9' && (await run('(x) => x;\nreturn 3')).value === '3', 'nhận cả "async function run() {…} return run();"');
+  r = await run('const c = await socin.ci(); return { loi: (c.repos || []).length }', { call: async () => ({ text: JSON.stringify({ enabled: true, runs: [{ repo: 'a/b', state: 'failure', bi_mat: 'gia-tri' }] }) }) });
+  ok(/ci → \{enabled,runs:\[\{repo,state,bi_mat\}\]\}/.test(SB.report(r)) && !/gia-tri/.test(SB.report(r)), 'kèm tên trường thật của từng lệnh để AI thấy khi đọc nhầm, không kèm giá trị');
   ok(/dòng 2/.test((await run('const a = 1;\nconst = 2;')).error) && (await run('1')).empty, 'lỗi cú pháp kèm số dòng; không return thì báo rõ');
 
   const probe = 'typeof process + typeof require + typeof fetch + typeof Buffer + typeof setTimeout + typeof WebSocket + typeof module';
@@ -65,7 +69,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   const gw = (mode, toolset = 'compact') => fs.writeFileSync(mcpFile, JSON.stringify({ enabled: true, token: 'x'.repeat(30), mode, toolset, v: 2 }));
   const rpc = async (method, params) => (await ai.rpc({ jsonrpc: '2.0', id: 1, method, params })).result;
   const tool = async (name, args) => { const x = await rpc('tools/call', { name, arguments: args }); return { text: x.content[0].text, isError: x.isError }; };
-  const code = (c) => tool('socin_code', { code: c });
+  const code = async (c) => { const x = await tool('socin_code', { code: c }); return { ...x, full: x.text, text: x.text.split('\n\nTrường lệnh')[0] }; };
   const tryAll = 'const out = {}; for (const n of ["thu_xem","thu_sua","thu_gui","thu_lon","thu_tien","thu_kin"]) { try { await socin.call(n); out[n] = 1 } catch { out[n] = 0 } } return out';
 
   // quyền của cổng áp cho từng lệnh trong mã
@@ -85,7 +89,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   fs.writeFileSync(path.join(DIR, 'library.json'), '{}');
   // luồng/agent chỉ được dùng danh sách của nó
   x = await ai.callTool('socin_code', { code: tryAll }, { mode: 'edit', ctx: { allow: ['thu_xem', 'socin_code'] } });
-  ok(x.text === '{"thu_xem":1,"thu_sua":0,"thu_gui":0,"thu_lon":0,"thu_tien":0,"thu_kin":0}', 'agent: mã không với ra ngoài danh sách lệnh của agent');
+  ok(x.text.split('\n\nTrường lệnh')[0] === '{"thu_xem":1,"thu_sua":0,"thu_gui":0,"thu_lon":0,"thu_tien":0,"thu_kin":0}', 'agent: mã không với ra ngoài danh sách lệnh của agent');
   ok((await ai.callTool('socin_run', { name: 'thu_sua' }, { mode: 'edit', ctx: { allow: ['thu_xem', 'socin_run'] } })).isError, 'agent: socin_run cũng vậy');
 
   // ---------- MCP ngoài sau socin_find ----------
