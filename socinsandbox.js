@@ -38,7 +38,7 @@ function cleanCode(v) {
   let s = String(v || '').trim(); const m = /^```[a-z]*\s*\n([\s\S]*?)\n?```$/i.exec(s); if (m) s = m[1].trim();
   // Chỉ bọc khi CẢ đoạn là một hàm. Qwen hay viết "async function run() {…} return run();": đoạn đó để nguyên (new vm.Script chỉ phân tích cú pháp, không chạy).
   const one = s.replace(/;\s*$/, '');
-  if (/^(async\s+)?(\([^)]*\)|\w+)\s*=>/.test(one) || /^(async\s+)?function\b/.test(one)) { try { new vm.Script(`(${one}\n)`); s = `return await (${one}\n)();`; } catch { /* không phải một biểu thức */ } }
+  if (one.length <= LIMITS.code && (/^(async\s+)?(\([^)]*\)|\w+)\s*=>/.test(one) || /^(async\s+)?function\b(?!\s*\*)/.test(one))) { try { new vm.Script(`(${one}\n)`); s = `return await (${one}\n)();`; } catch { /* không phải một biểu thức */ } }
   return s;
 }
 /** Lý do từ chối trước khi chạy ('' = được). import() là đường duy nhất vm trả lỗi của Node vào context nên cấm hẳn. */
@@ -49,12 +49,14 @@ function refuse(code) {
   return '';
 }
 
-/** Khung dữ liệu JSON (tên trường, không có giá trị) để AI thấy ngay khi đọc nhầm trường: {runs:[{repo,state}]}. */
+/** Khung dữ liệu JSON (tên trường, không có giá trị; khoá không giống tên biến như email, id, tên máy thì là dữ liệu nên chỉ ghi "<khoá>") để AI thấy ngay khi đọc nhầm trường: {runs:[{repo,state}]}. */
 function shape(v, depth = 0) {
-  if (Array.isArray(v)) return v.length ? `[${shape(v[0], depth + 1)}]` : '[]';
-  if (!v || typeof v !== 'object') return depth ? '' : typeof v === 'string' ? 'chuỗi' : typeof v;
-  const ks = Object.keys(v); if (depth > 2) return '{…}';
-  return `{${ks.slice(0, 14).map((k) => { const x = v[k]; return k.slice(0, 40) + (x && typeof x === 'object' ? ':' + shape(x, depth + 1) : ''); }).join(',')}${ks.length > 14 ? ',…' : ''}}`;
+  if (Array.isArray(v)) return v.length ? `[${shape(v[0], depth + 1)}]` : '[rỗng]';
+  if (v === null) return 'null'; if (typeof v !== 'object') return typeof v === 'string' ? 'chuỗi' : typeof v === 'number' ? 'số' : typeof v;
+  if (depth > 2) return '{…}';
+  const ks = Object.keys(v); const name = (k) => (/^[A-Za-z_$][A-Za-z_$]{0,39}\d{0,2}$/.test(k) ? k : '<khoá>');
+  const out = [...new Set(ks.slice(0, 14).map((k) => { const x = v[k]; return name(k) + (x && typeof x === 'object' ? ':' + shape(x, depth + 1) : ''); }))];
+  return `{${out.join(',')}${ks.length > 14 ? ',…' : ''}}`;
 }
 const shapeOf = (text) => { let v; try { v = JSON.parse(text); } catch { return 'chuỗi'; } return shape(v).slice(0, 240); };
 

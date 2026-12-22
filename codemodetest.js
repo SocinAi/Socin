@@ -24,6 +24,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
   ok((await run('async function run() {\n  const r = await socin.tin({ k: 7 });\n  return r.args.k;\n}\nreturn run();')).value === '7' && (await run('async function run() { return 8 }')).value === '8' && (await run('const f = async () => 9;\nreturn f();')).value === '9' && (await run('(x) => x;\nreturn 3')).value === '3', 'nhận cả "async function run() {…} return run();"');
   r = await run('const c = await socin.ci(); return { loi: (c.repos || []).length }', { call: async () => ({ text: JSON.stringify({ enabled: true, runs: [{ repo: 'a/b', state: 'failure', bi_mat: 'gia-tri' }] }) }) });
   ok(/ci → \{enabled,runs:\[\{repo,state,bi_mat\}\]\}/.test(SB.report(r)) && !/gia-tri/.test(SB.report(r)), 'kèm tên trường thật của từng lệnh để AI thấy khi đọc nhầm, không kèm giá trị');
+  ok(SB.shape({ 'a@b.vn': { state: 1 }, 'c@d.vn': { state: 2 }, repo: 'x' }) === '{<khoá>:{state},repo}' && SB.shape(null) === 'null' && SB.shape({ watched: ['a/b'], cho: [] }) === '{watched:[chuỗi],cho:[rỗng]}', 'khoá là dữ liệu (email, id) không lộ ra, phân biệt mảng chữ với mảng rỗng');
   ok(/dòng 2/.test((await run('const a = 1;\nconst = 2;')).error) && (await run('1')).empty, 'lỗi cú pháp kèm số dòng; không return thì báo rõ');
 
   const probe = 'typeof process + typeof require + typeof fetch + typeof Buffer + typeof setTimeout + typeof WebSocket + typeof module';
