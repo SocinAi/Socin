@@ -23,7 +23,8 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tx)
 .right{display:flex;flex-direction:column;gap:16px;overflow:auto}img{max-width:100%;border-radius:8px;border:1px solid var(--line)}
 .hist{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
 html.embed header{display:none}html.embed main{height:100vh}
-.tp[hidden]{display:none}.hist b{font-weight:600}</style><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/brand.css"><script src="/charts.js"></script><link rel="icon" href="/brand/socin-icon.svg"></head><body>
+.tp[hidden]{display:none}.hist b{font-weight:600}</style><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/brand.css"><script src="/charts.js"></script><link rel="icon" href="/brand/socin-icon.svg"><link rel="stylesheet" href="/help.css">
+</head><body>
 <header><h1>S Test Hub</h1><small id="env"></small></header>
 <main>
 <div class="card"><h2>Repo GitHub</h2>
@@ -90,4 +91,6 @@ async function stats(){const d=await fetch('/api/reports?all=1').then(r=>r.json(
  <div><h2>Số mục lỗi 14 lần gần nhất</h2>${UI.line(last,{color:'#F2625A'})}</div>
  <div><h2>Repo chạy nhiều nhất</h2>${UI.hbars(Object.entries(by).sort((a,b)=>b[1].n-a[1].n).slice(0,8).map(([k,v])=>({label:k,value:v.n})))}</div></div>`;UI.countUp($('stat'))}
 hist();
-</script></body></html>
+</script><script src="/helpcontent.js"></script>
+<script src="/helpui.js" data-help="test"></script>
+</body></html>

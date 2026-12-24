@@ -17,7 +17,8 @@ pre .s{color:var(--acc)}pre .e{color:var(--bad)}
 ol{margin:6px 0 0 18px;padding:0}ol li{margin:3px 0}
 #msg{position:fixed;right:20px;bottom:20px;background:var(--card);border:1px solid var(--line);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);max-width:440px;z-index:5}
 .busy{opacity:.6;pointer-events:none}
-</style></head><body>
+</style><link rel="stylesheet" href="/help.css">
+</head><body>
 <div class="card warn"><b>Thử nghiệm.</b> Chỉ dùng cho họp do chính tài khoản Zoom doanh nghiệp của bạn tổ chức, không dùng với họp của khách. Mỗi bot là một Chrome riêng (~400–700 MB RAM), máy phải bật suốt thời gian giữ phòng.</div>
 
 <div class="card"><h2>Trạng thái</h2>
@@ -92,4 +93,6 @@ act('bRestart',async()=>{await api('/api/zoom/restart',{});say('Đã khởi đ�
 act('bClear',async()=>{await api('/api/zoom/clear-log',{});$('log').innerHTML=''});
 refresh();logs();setInterval(()=>{refresh();logs()},2000);
 </script>
+<script src="/helpcontent.js"></script>
+<script src="/helpui.js" data-help="zoom"></script>
 </body></html>

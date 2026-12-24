@@ -14,7 +14,8 @@ button.s{padding:4px 10px;font-size:12.5px}.err{color:var(--bad)}[hidden]{displa
 pre.o{background:var(--logbg);color:var(--logtx);padding:10px;border-radius:8px;white-space:pre-wrap;max-height:260px;overflow:auto;font:12px/1.4 ui-monospace,Menlo,monospace}
 #msg{position:fixed;right:20px;bottom:20px;background:var(--card);border:1px solid var(--line);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);max-width:420px}
 svg.fg .nd{fill:var(--card);stroke:var(--line)}svg.fg text{fill:var(--tx);font-size:11.5px}svg.fg path{stroke:var(--mut);fill:none}
-</style></head><body>
+</style><link rel="stylesheet" href="/help.css">
+</head><body>
 <div class="tabs" id="tabs"><button data-t="ov" class="on">Tổng quan</button><button data-t="wf">Workflow agent</button><button data-t="cache">Dọn cache</button><button data-t="docs">Tài liệu</button><button data-t="pm">Plugin & MCP</button><button data-t="art">Artifacts</button><button data-t="prj">Dự án</button></div>
 <div class="tp" id="tp_ov"></div>
 <div class="tp" id="tp_wf" hidden>
@@ -101,4 +102,6 @@ async function prj(p){if(typeof p==='number')JP=p;const d=(await api('/api/cl/pr
  $('padd').onclick=()=>form('Thêm dự án',[['name','Tên dự án'],['url','Liên kết https:// (tuỳ chọn)'],['note','Ghi chú']],'/api/cl/project/save',prj)}
 const pdel=async id=>{await api('/api/cl/project/delete',{id});prj()};
 ov().catch(e=>say(e.message,1));
-</script></body></html>
+</script><script src="/helpcontent.js"></script>
+<script src="/helpui.js" data-help="claude"></script>
+</body></html>

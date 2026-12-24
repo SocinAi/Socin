@@ -23,7 +23,8 @@ ol{margin:6px 0 0 18px;padding:0}ol li{margin:3px 0}
 #msg{position:fixed;right:20px;bottom:20px;background:var(--card);border:1px solid var(--line);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);max-width:440px;z-index:5}
 button.s{padding:4px 10px;font-size:12.5px}.busy{opacity:.6;pointer-events:none}
 code{font:12px ui-monospace,Menlo,monospace;background:var(--in);padding:1px 5px;border-radius:5px}
-</style></head><body>
+</style><link rel="stylesheet" href="/help.css">
+</head><body>
 
 <div class="card"><h2>Socin CI</h2>
  <div class="big"><i class="dot" id="dot"></i><span id="stt">…</span></div>
@@ -172,4 +173,6 @@ $('bCancel').onclick=()=>act($('bCancel'),async()=>{await api('/api/ci/cancel',{
 $('bRerun').onclick=()=>act($('bRerun'),async()=>{const j=await api('/api/ci/rerun',{id:sel});sel=j.id;await load();loadRun(true)});
 load();setInterval(()=>{if(document.hidden)return;if(!document.querySelector('.edit'))load();loadRun()},3000);
 </script>
+<script src="/helpcontent.js"></script>
+<script src="/helpui.js" data-help="ci"></script>
 </body></html>

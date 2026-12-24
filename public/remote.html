@@ -15,7 +15,8 @@ pre{background:var(--in);border:1px solid var(--line);border-radius:8px;padding:
 #msg{position:fixed;right:20px;bottom:20px;background:var(--card);border:1px solid var(--line);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);max-width:460px;z-index:5}
 dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:14px;max-width:620px;width:92vw}dialog::backdrop{background:rgba(0,0,0,.5)}
 ol{margin:6px 0 0 18px;padding:0}ol li{margin:4px 0}.busy{opacity:.6;pointer-events:none}
-</style></head><body>
+</style><link rel="stylesheet" href="/help.css">
+</head><body>
 
 <div class="card"><h2>Máy Windows của bạn</h2>
  <div id="linkInfo" class="mut"></div>
@@ -93,4 +94,6 @@ $('fAdd').onsubmit=async(ev)=>{if(ev.submitter&&ev.submitter.value!=='ok')return
 $('bReload').onclick=()=>{refresh().then(loadDevices)};
 refresh().then(loadDevices);setInterval(refresh,4000);setInterval(()=>{if(!document.querySelector('dialog[open]'))loadDevices()},30000);
 </script>
+<script src="/helpcontent.js"></script>
+<script src="/helpui.js" data-help="remote"></script>
 </body></html>
