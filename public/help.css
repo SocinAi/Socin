@@ -1,0 +1,22 @@
+/* nút «?» và hộp hướng dẫn cách dùng (helpui.js) */
+button.helpdot{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;min-height:0;min-width:0;padding:0;margin:0 0 0 8px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--mut);font:700 12px/1 'Be Vietnam Pro',system-ui,sans-serif;vertical-align:middle;position:relative;cursor:pointer;box-shadow:none;letter-spacing:0;text-transform:none}
+button.helpdot::before{content:"?"}button.helpdot::after{content:"";position:absolute;inset:-8px}
+button.helpdot:hover,button.helpdot:focus-visible{color:var(--acc-t);border-color:var(--acc-t);background:var(--card)}
+button.helpdot[hidden]{display:none}
+button.helpdot.main-dot{width:24px;height:24px;font-size:13px;margin-left:0;align-self:center}
+button.helpdot.float{position:fixed;right:16px;bottom:16px;width:40px;height:40px;font-size:18px;z-index:40;box-shadow:0 2px 10px #0003}
+.help-title{display:flex;align-items:center;gap:8px}
+dialog#helpDlg{width:min(560px,calc(100vw - 32px));max-width:none;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--tx);font:14.5px/1.55 'Be Vietnam Pro',system-ui,sans-serif;text-align:left}
+dialog#helpDlg::backdrop{background:#0008}
+#helpDlg .help-box{display:flex;flex-direction:column;max-height:86vh}
+#helpDlg header{display:flex;align-items:flex-start;gap:10px;padding:16px 18px 8px;margin:0;border:0;background:none}
+#helpDlg h2{flex:1;margin:0;font-size:18px;font-weight:700;color:var(--tx);text-transform:none;letter-spacing:0}
+#helpDlg .help-body{overflow:auto;padding:0 18px 12px}#helpDlg p{margin:0;font-size:inherit;color:var(--tx)}
+#helpDlg h3{margin:16px 0 6px;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+#helpDlg ol,#helpDlg ul{margin:0;padding-left:22px;list-style-position:outside}#helpDlg ol{list-style-type:decimal}#helpDlg ul{list-style-type:disc}#helpDlg li{margin:0 0 6px;padding:0;color:var(--tx);font-size:inherit}
+#helpDlg button,#helpDlg .help-row a{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:9px;padding:5px 11px;font:500 13px/1.5 'Be Vietnam Pro',system-ui,sans-serif;box-shadow:none;text-decoration:none;cursor:pointer;margin:0;width:auto}
+#helpDlg .help-row{display:flex;flex-wrap:wrap;gap:6px}#helpDlg .help-row a{color:var(--acc-t);background:var(--hover)}
+#helpDlg button:hover{border-color:var(--acc-t)}#helpDlg .help-back{border:0;background:none;color:var(--acc-t);padding:0 0 6px}
+#helpDlg footer{display:flex;justify-content:flex-end;padding:10px 18px 14px;margin:0;border-top:1px solid var(--line)}
+#helpDlg .help-ok{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;padding:8px 16px}
+@media(max-width:700px){dialog#helpDlg{width:100vw;margin:auto 0 0;border-radius:18px 18px 0 0}#helpDlg .help-box{max-height:88dvh;padding-bottom:env(safe-area-inset-bottom)}#helpDlg .help-row button,#helpDlg .help-row a{padding:8px 12px}}

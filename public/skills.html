@@ -26,7 +26,8 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .empty{color:var(--mut);padding:8px 0}
 #msg{position:fixed;right:20px;bottom:20px;background:var(--card);border:1px solid var(--line);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);max-width:440px;z-index:5}[hidden]{display:none!important}
 @media(max-width:760px){.wrap{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--line);display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}nav .c{display:none}}
-</style></head><body>
+</style><link rel="stylesheet" href="/help.css">
+</head><body>
 <div class="top"><h1>🧩 Skill & MCP</h1><input id="q" placeholder="Tìm skill, quy trình, lệnh MCP trong mọi sản phẩm…" autocomplete="off"><button id="bReload" class="ghost">↻ Tải lại từ Socin</button><span class="src" id="src"></span></div>
 <div class="wrap"><nav id="nav"></nav><main id="main"><div class="empty">Đang tải thư viện…</div></main></div>
 <div id="msg" hidden></div>
@@ -101,4 +102,6 @@ let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(render,150)};
 $('bReload').onclick=()=>load(true);
 load(false);
 </script>
+<script src="/helpcontent.js"></script>
+<script src="/helpui.js" data-help="skills"></script>
 </body></html>

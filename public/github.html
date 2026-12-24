@@ -13,7 +13,8 @@ td.n a{color:var(--tx);font-weight:600;text-decoration:none}td small{color:var(-
 button.s{padding:4px 10px;font-size:12.5px}[hidden]{display:none!important}
 #msg{position:fixed;right:20px;bottom:20px;background:var(--card);border:1px solid var(--line);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);max-width:420px}
 .err{color:var(--bad)}
-</style></head><body>
+</style><link rel="stylesheet" href="/help.css">
+</head><body>
 <div id="who" class="mut" style="margin-bottom:10px"></div>
 <div class="tabs" id="tabs"><button data-t="repos" class="on">Repo</button><button data-t="new">Tạo repo</button><button data-t="stat">Thống kê</button></div>
 
@@ -80,4 +81,6 @@ function stat(){if(!R.length){$('stat').innerHTML=UI.empty('Chưa có dữ liệ
  <div class="card"><h2>Repo tạo theo năm</h2>${UI.bars(Object.entries(yr).sort().map(([k,v])=>({label:k,value:v})))}</div>
  <div class="card"><h2>Repo nặng nhất</h2>${UI.hbars(R.slice().sort((a,b)=>b.size-a.size).slice(0,6).map(r=>({label:r.name,value:r.size*1024})),{fmt:UI.fmtBytes})}</div></div>`;UI.countUp($('stat'))}
 boot();
-</script></body></html>
+</script><script src="/helpcontent.js"></script>
+<script src="/helpui.js" data-help="github"></script>
+</body></html>

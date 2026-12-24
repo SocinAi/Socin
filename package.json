@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server.js",
     "selftest": "node selftest.js",
-    "test": "node uiauthtest.js && node settingstest.js && node hinttest.js && node syscmdtest.js && node learntest.js && node websearchtest.js && node streamtest.js && node convtest.js && node policytest.js && node artviewtest.js && node memtest.js && node grouptest.js && node seotest.js && node socinaitest.js && node projtest.js && node plugintest.js && node codemodetest.js && node importtest.js && node flowtest.js && node codetest.js && node workerstest.js && node newtest.js && node selftest.js && node creatortest.js && node buildhubtest.js && node remotetest.js && node zoomtest.js && node vpstest.js && node termtest.js && node monitortest.js"
+    "test": "node uiauthtest.js && node helptest.js && node settingstest.js && node hinttest.js && node syscmdtest.js && node learntest.js && node websearchtest.js && node streamtest.js && node convtest.js && node policytest.js && node artviewtest.js && node memtest.js && node grouptest.js && node seotest.js && node socinaitest.js && node projtest.js && node plugintest.js && node codemodetest.js && node importtest.js && node flowtest.js && node codetest.js && node workerstest.js && node newtest.js && node selftest.js && node creatortest.js && node buildhubtest.js && node remotetest.js && node zoomtest.js && node vpstest.js && node termtest.js && node monitortest.js"
   },
   "optionalDependencies": { "playwright": "^1.48.0" }
 }

@@ -12,7 +12,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;
 .cat{display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}.cat:hover{background:var(--hover)}.cat.on{border-color:var(--acc);background:var(--hover)}.cat small{color:var(--mut)}
 button.s{padding:4px 10px;font-size:12.5px}.err{color:var(--bad)}[hidden]{display:none!important}
 #msg{position:fixed;right:20px;bottom:20px;background:var(--card);border:1px solid var(--line);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);max-width:420px}
-</style></head><body>
+</style><link rel="stylesheet" href="/help.css">
+</head><body>
 <div class="tabs" id="tabs"><button data-t="files" class="on">File</button><button data-t="stat">Thống kê</button></div>
 <div class="tp" id="tp_files"><div class="layout">
  <div class="card"><h2>Danh mục</h2><div id="cats"></div><div class="row" style="margin-top:10px"><input id="nc" placeholder="Danh mục mới"><button class="ghost s" id="ac">Thêm</button></div></div>
@@ -43,4 +44,6 @@ async function stat(){const d=await api('/api/files/summary');if(!d.files){$('st
  <div class="card"><h2>Dung lượng theo tháng</h2>${UI.bars(Object.entries(d.byMonth).sort().slice(-8).map(([k,v])=>({label:k.slice(2),value:v})),{fmt:UI.fmtBytes})}</div>
  <div class="card"><h2>File lớn nhất</h2>${UI.hbars(d.largest.map(f=>({label:f.name,value:f.size})),{fmt:UI.fmtBytes})}</div></div>`;UI.countUp($('stat'))}
 load();
-</script></body></html>
+</script><script src="/helpcontent.js"></script>
+<script src="/helpui.js" data-help="files"></script>
+</body></html>

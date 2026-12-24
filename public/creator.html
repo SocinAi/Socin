@@ -15,7 +15,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;
 video{width:100%;max-width:360px;border-radius:12px;background:#000}
 #msg{position:fixed;right:20px;bottom:20px;background:var(--card);border:1px solid var(--line);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);max-width:440px;z-index:5}
 .busy{opacity:.6;pointer-events:none}
-</style></head><body>
+</style><link rel="stylesheet" href="/help.css">
+</head><body>
 <div class="tabs" id="tabs"><button data-t="pj" class="on">Dự án</button><button data-t="wz">Tạo nội dung</button><button data-t="st">Thống kê</button><button data-t="cn">Kết nối</button></div>
 <div class="tp" id="tp_pj"></div><div class="tp" id="tp_wz" hidden></div><div class="tp" id="tp_st" hidden></div><div class="tp" id="tp_cn" hidden></div>
 <div id="msg" hidden></div>
@@ -127,4 +128,6 @@ async function cn(){SET=(await api('/api/cr/settings')).settings;const t=SET.too
  $('k_cvt').onclick=async()=>{const o=$('k_cvs');o.textContent='Đang tạo giọng thử…';try{const r=await api('/api/cr/voice/test',{voice:$('k_cv').value});o.textContent='';new Audio(r.audio).play()}catch(e){o.textContent='⚠️ '+e.message}};if($('k_clr'))$('k_clr').onclick=()=>sv({clearToken:true});
  $('k_test').onclick=async()=>{try{const d=await api('/api/cr/socin/accounts');ACC=d.accounts;$('k_acc').innerHTML=ACC.length?ACC.map(a=>`<div>• ${E(a.platform)} — ${E(a.display_name||a.name||a.id)}</div>`).join(''):'Kết nối được nhưng chưa có tài khoản.'}catch(e){say(e.message,1)}}}
 pj();
-</script></body></html>
+</script><script src="/helpcontent.js"></script>
+<script src="/helpui.js" data-help="creator"></script>
+</body></html>

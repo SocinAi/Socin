@@ -96,7 +96,8 @@ button.s{padding:5px 11px;font-size:12.5px}
  aside #n_cats{display:flex;gap:4px}.nav{white-space:nowrap;padding:7px 10px}.nav .cnt,.nav .dot{display:none}.nav.on::before{display:none}
  main{height:auto;min-height:0}.top{padding:10px 16px}.view{padding:16px}
  .flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg);height:22px}}
-</style></head><body>
+</style><link rel="stylesheet" href="/help.css">
+</head><body>
 <aside>
  <div class="brand" data-go="home"><img src="/brand/socin-icon.svg" alt="Socin"><span><b>Socin Studio</b><small>Ứng dụng</small></span></div>
  <div class="search"><span class="ic">🔍</span><input id="q" placeholder="Tìm công cụ…" autocomplete="off" aria-label="Tìm công cụ"><kbd>/</kbd><div class="results" id="res"></div></div>
@@ -281,4 +282,6 @@ window.addEventListener('hashchange',()=>{const h=location.hash.slice(1)||'home'
 setInterval(()=>{$('clock').textContent=new Date().toLocaleString('vi-VN')},1000);
 setInterval(()=>fetch('/api/apps').then(r=>r.json()).then(d=>{apps=d.apps;nav();if(cur.startsWith('c-'))render()}).catch(()=>{}),15000);
 load().then(()=>{const h=location.hash.slice(1);if(h&&h!=='home')go(h)});
-</script></body></html>
+</script><script src="/helpcontent.js"></script>
+<script src="/helpui.js"></script>
+</body></html>

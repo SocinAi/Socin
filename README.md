@@ -134,6 +134,13 @@ Thanh trái → **Cài đặt** (`/settings.html`, luôn hiện dưới nhóm C�
 - Trang Thư viện giữ kho plugin; phần máy chủ MCP và cổng MCP chuyển sang Cài đặt → MCP (Thư viện có nút mở).
 - Mã: `public/settings.html`, `public/settingscore.js` (lõi thuần), `public/settingsui.js`, `socinai.js`, `mcp-stdio.js`, `mcpclient.js`. Test: `node settingstest.js`, `node socinaitest.js`, `node uiauthtest.js`. Ảnh: `docs/cai-dat/`.
 
+## Nút «?» hướng dẫn cách dùng
+
+Mọi màn của Studio và mọi công cụ ở trang Ứng dụng có nút «?» cạnh tên, bấm vào hiện hộp: dùng để làm gì, các bước, lưu ý, phần con, màn liên quan. Tiêu đề từng phần (ví dụ "Lệnh nhanh", "Nhật ký") cũng có nút riêng. Ở Cài đặt, nút mở đúng mục đang xem. Công cụ mở ở cửa sổ riêng có nút tròn góc phải dưới.
+- Màn hoặc công cụ mới: thêm khoá vào `PAGES` trong `public/helpcontent.js` (khoá là id ở thanh trái hoặc id trong `DEFAULT_APPS`), rồi nạp `help.css`, `helpcontent.js`, `helpui.js` như các trang sẵn có (trang công cụ thêm `data-help="<id>"`). Phần con đặt trong `parts`, khoá trùng chữ đầu tiêu đề.
+- Tên nút viết trong «…» phải đúng chữ trên giao diện. Đổi tên nút thì sửa luôn hướng dẫn, test dò lại từng tên.
+- Mã: `public/helpui.js`, `public/help.css`. Test: `node helptest.js`.
+
 ## AI tại máy (bảng theo dõi model Ollama)
 
 Thanh trái → **Công cụ → AI tại máy** (`/monitor.html`). Xem ngay trên máy đang cài Studio (học bố cục màn Monitor của Strata):
