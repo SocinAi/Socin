@@ -2,7 +2,7 @@
 """Bộ ghi giọng nói ra chữ của Socin Studio (stt.js gọi, một tiến trình luôn mở).
 
 Vào (stdin, mỗi dòng một JSON): {"id", "wav": đường dẫn WAV 16 kHz mono, "language": "vi"|"en", "prompt": từ cần chờ}
-Ra (stdout, mỗi dòng một JSON): {"ready": true, ...} khi nạp xong; {"fatal": "..."} khi không nạp được;
+Ra (stdout, mỗi dòng một JSON): {"ready": true, "vad": có bộ nhận biết tiếng người không, ...} khi nạp xong; {"fatal": "..."} khi không nạp được;
 {"id", "ok": true, "text", "alternatives", "confidence", "model"} hoặc {"id", "ok": false, "error"}.
 
 Riêng tư: không ghi chữ nghe được ra stderr hay tệp nào; âm thanh chỉ đọc từ tệp tạm do stt.js tạo và xoá.
@@ -49,6 +49,24 @@ def main():
     vi_name = os.environ.get("SOCIN_STT_MODEL") or "vinai/PhoWhisper-large"
     en_name = os.environ.get("SOCIN_STT_EN_MODEL") or ""
     models = {}
+    # Bộ nhận biết tiếng người (vad.py). Máy cài từ trước chưa có gói thì vẫn ghi chữ như cũ, Studio nhắc chạy lại stt/setup.sh.
+    gate = None
+    try:
+        from vad import SpeechGate
+        gate = SpeechGate()
+        gate.has_speech(np.zeros(SR, dtype=np.float32))  # chạy thử: gói hỏng hay khác bản thì biết ngay lúc nạp
+    except Exception as e:
+        gate = None
+        sys.stderr.write("Không có bộ nhận biết tiếng người: " + short(e) + "\n")
+
+    def heard_speech(audio):
+        if gate is None:
+            return True
+        try:
+            return gate.has_speech(audio)
+        except Exception as e:  # lỗi ở bước phụ không được làm mất câu nói thật
+            sys.stderr.write("Bộ nhận biết tiếng người lỗi: " + short(e) + "\n")
+            return True
 
     def load(name):
         if name not in models:
@@ -83,8 +101,8 @@ def main():
     def transcribe(audio, language, prompt):
         name = en_name if (language == "en" and en_name) else vi_name
         proc, model = load(name)
-        # Không có tiếng nói (quá ngắn hoặc gần như im lặng): trả rỗng, không cho model đoán bừa.
-        if audio.size < SR // 4 or float(np.sqrt(np.mean(audio ** 2))) < 0.002:
+        # Không có tiếng nói (quá ngắn, gần như im lặng, hoặc chỉ có tiếng ồn): trả rỗng, không cho model đoán bừa.
+        if audio.size < SR // 4 or float(np.sqrt(np.mean(audio ** 2))) < 0.002 or not heard_speech(audio):
             return {"text": "", "alternatives": [], "confidence": 0.0, "model": name}
         feats = proc(audio, sampling_rate=SR, return_tensors="pt").input_features.to(dev, dtype)
         # Tự dựng tiền tố (lời nhắc + <|startoftranscript|><|vi|><|transcribe|><|notimestamps|>) rồi gọi thẳng
@@ -128,7 +146,7 @@ def main():
         out({"fatal": msg})
         return
 
-    out({"ready": True, "device": dev, "model": vi_name, "dtype": str(dtype).replace("torch.", "")})
+    out({"ready": True, "device": dev, "model": vi_name, "dtype": str(dtype).replace("torch.", ""), "vad": gate is not None})
 
     for line in sys.stdin:
         line = line.strip()

@@ -13,6 +13,8 @@ mkdir -p "$(dirname "$VENV")"
 [ -x "$VENV/bin/python" ] || "$PY" -m venv "$VENV"
 "$VENV/bin/python" -m pip install -q -U pip
 "$VENV/bin/python" -m pip install -q -U torch numpy "transformers>=4.45" "huggingface_hub>=0.30"
+# Nhận biết tiếng người trước khi ghi chữ (stt/vad.py): Silero VAD, MIT, mô hình nằm sẵn trong gói.
+"$VENV/bin/python" -m pip install -q -U "silero-vad>=6.2.3,<7"
 "$VENV/bin/python" -c "import torch, transformers; print('torch', torch.__version__, '· transformers', transformers.__version__, '· MPS', torch.backends.mps.is_available())"
 echo "Đã cài vào $VENV"
 echo "Tiếp theo: $VENV/bin/hf auth login (dán token Hugging Face), rồi bật Ghi giọng nói ra chữ ở trang Máy trạm."
