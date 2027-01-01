@@ -81,7 +81,7 @@ function createStt({ opts, script = path.join(__dirname, 'stt', 'worker.py'), ff
   function onLine(line) {
     let m; try { m = JSON.parse(line); } catch { return; }
     if (!m || typeof m !== 'object') return;
-    if (m.ready) { info = { device: String(m.device || ''), model: String(m.model || '') }; set('ready'); return; }
+    if (m.ready) { info = { device: String(m.device || ''), model: String(m.model || ''), vad: m.vad !== false }; set('ready'); return; }
     if (m.fatal) { set('error', String(m.fatal).slice(0, 400)); return; }
     const j = jobs.get(String(m.id)); if (!j) return;
     clearTimeout(j.timer); jobs.delete(String(m.id));

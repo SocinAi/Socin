@@ -175,8 +175,8 @@ async function main() {
       process.stderr.write(`${rows.length}/${items.length} ${row.error ? 'LỖI' : row.cmdOk ? 'đạt' : 'chưa'}\n`);
       fs.rmSync(aiff, { force: true }); fs.rmSync(m4a, { force: true });
     }
-    // Kiểm phụ: im lặng, tiếng ồn nhỏ → chữ rỗng; dài 35 giây → bị từ chối.
-    for (const [name, src, secs] of [['Im lặng 3 giây trả chữ rỗng', 'anullsrc=r=16000:cl=mono', 3], ['Tiếng ồn nhỏ 3 giây trả chữ rỗng', 'anoisesrc=r=16000:a=0.003:c=pink', 3]]) {
+    // Kiểm phụ: im lặng, tiếng ồn nhỏ và lớn, tiếng ù → chữ rỗng; dài 35 giây → bị từ chối.
+    for (const [name, src, secs] of [['Im lặng 3 giây trả chữ rỗng', 'anullsrc=r=16000:cl=mono', 3], ['Tiếng ồn nhỏ 3 giây trả chữ rỗng', 'anoisesrc=r=16000:a=0.003:c=pink', 3], ['Tiếng ồn lớn 3 giây trả chữ rỗng', 'anoisesrc=r=16000:a=0.3:c=pink', 3], ['Tiếng ù 3 giây trả chữ rỗng', 'sine=frequency=120:r=16000', 3]]) {
       const f = path.join(tmp, 'x.m4a'); toM4a(['-f', 'lavfi', '-t', String(secs), '-i', src], f);
       try { const r = await run(f, 'vi'); extra.push({ name, pass: r.text === '', detail: r.text ? `nghe ra "${r.text}"` : 'chữ rỗng' }); } catch (e) { extra.push({ name, pass: false, detail: e.message }); }
       fs.rmSync(f, { force: true });

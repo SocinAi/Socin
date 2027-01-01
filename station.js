@@ -281,7 +281,7 @@ module.exports = function station({ WS, cfg, json, body, ai, code, proj, fetchIm
   const sttRun = { served: 0, failed: 0, last: null };
   const sttPython = () => { const v = path.join(DIR, 'stt', 'venv', 'bin', 'python'); return fs.existsSync(v) ? v : 'python3'; };
   const stt = (sttImpl || STT.createStt)({ opts: () => { const c = conf(); return { model: c.sttModel, enModel: c.sttEnModel, python: sttPython() }; },
-    onState: (s) => { if (s === 'ready') note('Ghi giọng nói ra chữ đã sẵn sàng (' + conf().sttModel + ').', 'ok'); else if (s === 'error') note('Ghi giọng nói ra chữ: ' + stt.error(), 'error'); if (st.connected) hello(conf()).catch(() => {}); } });
+    onState: (s) => { if (s === 'ready') note('Ghi giọng nói ra chữ đã sẵn sàng (' + conf().sttModel + ').', 'ok'); if (s === 'ready' && stt.info && stt.info().vad === false) note('Ghi giọng nói chưa có bộ nhận biết tiếng người: tiếng ồn lớn có thể bị ghi thành chữ. Chạy lại stt/setup.sh để cài.', 'error'); else if (s === 'error') note('Ghi giọng nói ra chữ: ' + stt.error(), 'error'); if (st.connected) hello(conf()).catch(() => {}); } });
   function sttInfo(c) { return { on: c.sttOn, ready: c.sttOn && stt.state() === 'ready', model: c.sttModel, en_model: c.sttEnModel, languages: ['vi', 'en'] }; }
   async function sttCmd(c, rid, cmd) {
     const fail = (status, message) => postAiResult(c, rid, { ok: false, status, body: { error: { message } } });

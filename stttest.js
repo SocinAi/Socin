@@ -46,12 +46,46 @@ function wav(sec) {
   ok(STT.MODEL_RE.test('vinai/PhoWhisper-large') && !STT.MODEL_RE.test('../x') && !STT.MODEL_RE.test('a b/c'), 'tên model Hugging Face');
 }
 
+// ---- nhận biết tiếng người (stt/vad.py), phần thuần: không cần numpy hay onnxruntime ----
+{
+  const py = spawnSync('python3', ['-B', '-c', `
+import sys, json
+sys.path.insert(0, sys.argv[1])
+from vad import enough_speech as f
+def stop():
+    for _ in range(4): yield 0.9
+    raise RuntimeError('đọc quá mức cần')
+print(json.dumps([f([0.9] * 4), f([0.9] * 3), f([0.9, 0.9, 0.1] * 10), f([]), f([0.1] * 90 + [0.5] * 4), f([0.49] * 90), f(stop())]))`, path.join(__dirname, 'stt')], { encoding: 'utf8' });
+  if (py.error) console.log('bỏ qua: máy không có python3');
+  else ok(py.status === 0 && py.stdout.trim() === '[true, false, false, false, true, false, true]', 'tiếng người: cần 4 khung liền nhau, tiếng động lẻ tẻ không tính, đủ thì dừng ngay ' + py.stderr.slice(-200));
+  // Chạy mạng thật khi Python có torch + silero-vad (máy trạm: SOCIN_STT_TEST_PYTHON=<venv>/bin/python node stttest.js).
+  const real = py.error ? null : spawnSync(process.env.SOCIN_STT_TEST_PYTHON || 'python3', ['-B', '-c', `
+import sys, json
+sys.path.insert(0, sys.argv[1])
+try:
+    import numpy as np, torch, safetensors
+    from vad import SpeechGate, model_path
+    model_path()
+except (ImportError, FileNotFoundError) as e:
+    print('thiếu: ' + str(e)); sys.exit(0)
+g = SpeechGate(); t = np.arange(48000) / 16000; rng = np.random.default_rng(1)
+# giả giọng nói: chuỗi xung 120 Hz qua ba cộng hưởng nguyên âm "a", ngắt theo âm tiết
+x = np.zeros(48000); x[::133] = 1
+for f, bw in ((730, 90), (1090, 110), (2440, 160)):
+    k = np.arange(800) / 16000; x = np.convolve(x, np.exp(-np.pi * bw * k) * np.sin(2 * np.pi * f * k))[:48000]
+x = x * np.clip(np.sin(2 * np.pi * 2 * t), 0, 1); x = 0.3 * x / np.abs(x).max()
+f32 = lambda a: a.astype(np.float32)
+print(json.dumps([len(g.probs(f32(x))), g.has_speech(f32(x)), g.has_speech(f32(rng.standard_normal(48000) * 0.1)), g.has_speech(f32(0.3 * np.sin(2 * np.pi * 120 * t)))]))`, path.join(__dirname, 'stt')], { encoding: 'utf8' });
+  if (!real || real.error || /^thiếu/.test(real.stdout)) console.log('bỏ qua: Python chưa có torch/silero-vad để chạy mạng nhận biết tiếng người');
+  else ok(real.status === 0 && real.stdout.trim() === '[94, true, false, false]', 'mạng nhận biết tiếng người chạy thật: giọng giả có, ồn trắng và tiếng ù không ' + real.stdout.trim() + real.stderr.slice(-300));
+}
+
 // ---- tiến trình giả ----
 const W = path.join(T, 'worker.js'); const F = path.join(T, 'ffmpeg.js'); const SEEN = path.join(T, 'seen.json');
 fs.writeFileSync(W, `
 const fs = require('fs'); const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 if (process.env.SOCIN_STT_MODEL === 'bad/model') { out({ fatal: 'Chưa tải được bad/model: cần đồng ý điều khoản' }); process.exit(0); }
-setTimeout(() => out({ ready: true, device: 'mps', model: process.env.SOCIN_STT_MODEL }), 30);
+setTimeout(() => out({ ready: true, device: 'mps', model: process.env.SOCIN_STT_MODEL, vad: process.env.SOCIN_STT_MODEL !== 'vinai/PhoWhisper-medium' }), 30);
 let buf = ''; process.stdin.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); handle(JSON.parse(line)); } });
 function handle(r) {
   const b = fs.readFileSync(r.wav); const seen = fs.existsSync(${JSON.stringify(SEEN)}) ? JSON.parse(fs.readFileSync(${JSON.stringify(SEEN)}, 'utf8')) : [];
@@ -77,7 +111,7 @@ const b64 = (s) => Buffer.from(String(s)).toString('base64');
   ok(s.state() === 'off' && (await rejects(s.transcribe({ audio_base64: b64(2), mime: 'audio/mp4' }))).code === 503, 'chưa bật: báo chưa sẵn sàng');
   s.start(); ok(s.state() === 'loading', 'đang nạp mô hình');
   await until(() => s.state() === 'ready');
-  ok(s.state() === 'ready' && s.info().device === 'mps' && states.join(',') === 'loading,ready', 'nạp xong: sẵn sàng');
+  ok(s.state() === 'ready' && s.info().device === 'mps' && s.info().vad === true && states.join(',') === 'loading,ready', 'nạp xong: sẵn sàng');
 
   const r = await s.transcribe({ audio_base64: b64(4.2), mime: 'audio/mp4', language: 'vi', prompt: 'vàng, múc' });
   ok(r.text === 'múc 0.01 lot vàng cắt lỗ 4080' && r.alternatives.length === 2 && r.confidence === 0.912 && r.seconds === 4.2 && r.model === 'vinai/PhoWhisper-large', 'ghi ra chữ, các cách nghe, độ tin, số giây');
@@ -98,6 +132,7 @@ const b64 = (s) => Buffer.from(String(s)).toString('base64');
   conf = { ...conf, model: 'vinai/PhoWhisper-medium', enModel: '' }; s.restart();
   await until(() => s.state() === 'ready' && s.info().model === 'vinai/PhoWhisper-medium');
   ok(s.info().model === 'vinai/PhoWhisper-medium', 'đổi model: khởi động lại tiến trình');
+  ok(s.info().vad === false && s.state() === 'ready', 'chưa cài bộ nhận biết tiếng người: báo ra, vẫn ghi chữ được');
   await s.transcribe({ audio_base64: b64(1), mime: 'audio/wav', language: 'en' });
   ok(JSON.parse(fs.readFileSync(SEEN, 'utf8')).at(-1).en === '' && JSON.parse(fs.readFileSync(SEEN, 'utf8')).at(-1).language === 'en', 'tiếng Anh: để trống model riêng thì dùng chung model tiếng Việt');
 
